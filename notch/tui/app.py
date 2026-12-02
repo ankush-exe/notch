@@ -13,7 +13,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Footer, Header, Input, Label, ListItem, ListView, Static, TextArea
 
 from notch.core.notes import create_note, delete_note, edit_note, get_note, list_notes, set_pinned
-from notch.core.organization import list_collections, list_tags
+from notch.core.organization import add_tag, list_collections, list_tags, remove_tag, set_collection
 from notch.core.search import search_notes
 from notch.db.database import Database, get_database
 from notch.models import Note
@@ -57,6 +57,42 @@ class ConfirmDiscard(ModalScreen[bool]):
         self.dismiss(event.button.id == "confirm-discard")
 
 
+class NamePrompt(ModalScreen[str | None]):
+    CSS = """
+    NamePrompt { align: center middle; }
+    #prompt-box { width: 64; height: auto; padding: 1 2; border: round $accent; background: $surface; }
+    #prompt-box Input { margin: 1 0; }
+    #prompt-box Button { margin: 0 1 0 0; }
+    """
+
+    def __init__(self, prompt: str, placeholder: str) -> None:
+        super().__init__()
+        self.prompt = prompt
+        self.placeholder = placeholder
+
+    def compose(self) -> ComposeResult:
+        with Vertical(id="prompt-box"):
+            yield Label(self.prompt)
+            yield Input(placeholder=self.placeholder, id="name-input")
+            with Horizontal():
+                yield Button("Save", variant="primary", id="save-name")
+                yield Button("Cancel", id="cancel-name")
+
+    def on_mount(self) -> None:
+        self.query_one("#name-input", Input).focus()
+
+    @on(Input.Submitted, "#name-input")
+    def submitted(self, event: Input.Submitted) -> None:
+        self.dismiss(event.value)
+
+    @on(Button.Pressed)
+    def pressed(self, event: Button.Pressed) -> None:
+        if event.button.id == "save-name":
+            self.dismiss(self.query_one("#name-input", Input).value)
+        else:
+            self.dismiss(None)
+
+
 class NotchApp(App[None]):
     TITLE = "NOTCH"
     SUB_TITLE = "Capture. Organize. Retrieve."
@@ -71,6 +107,7 @@ class NotchApp(App[None]):
     #note-list { height: 1fr; border: round #343946; }
     #editor { height: 1fr; }
     #note-title { margin-bottom: 1; text-style: bold; }
+    #note-metadata { height: auto; color: #a9afbd; padding: 0 1; }
     #note-content { height: 1fr; border: round #343946; }
     #status { height: 1; dock: bottom; color: #e8a5be; background: #191c22; padding: 0 1; }
     Footer { background: #191c22; }
@@ -86,6 +123,9 @@ class NotchApp(App[None]):
         Binding("ctrl+s", "save", "Save", show=True),
         Binding("j", "move_down", "Down", show=False),
         Binding("k", "move_up", "Up", show=False),
+        Binding("t", "add_tag", "Add tag", show=True),
+        Binding("r", "remove_tag", "Remove tag", show=False),
+        Binding("c", "set_collection", "Collection", show=True),
     ]
 
     def __init__(self, database_path: str | Path | None = None, initial_note_id: str | None = None, start_editing: bool = False) -> None:
@@ -118,6 +158,7 @@ class NotchApp(App[None]):
                 yield ListView(id="note-list")
                 with Vertical(id="editor"):
                     yield Input(placeholder="Note title", id="note-title")
+                    yield Static("", id="note-metadata")
                     yield Static("Write in Markdown…", id="content-placeholder")
                     yield TextArea(id="note-content", soft_wrap=True)
         yield Static("All notes · Ready", id="status")
@@ -190,6 +231,10 @@ class NotchApp(App[None]):
         self.query_one("#note-title", Input).value = note.title
         self.query_one("#note-content", TextArea).text = note.content
         self.query_one("#content-placeholder").display = not bool(note.content)
+        details = []
+        details.append("Tags: " + (", ".join(note.tags) or "none"))
+        details.append("Collection: " + (note.collection or "none"))
+        self.query_one("#note-metadata", Static).update(" · ".join(details))
 
     def show_editor(self, editing: bool = False) -> None:
         self.query_one("#note-list").display = False
@@ -290,6 +335,7 @@ class NotchApp(App[None]):
         self.query_one("#note-title", Input).value = ""
         self.query_one("#note-content", TextArea).text = ""
         self.query_one("#content-placeholder").display = True
+        self.query_one("#note-metadata", Static).update("Tags: none · Collection: none")
         self.show_editor(True)
 
     def action_edit_note(self) -> None:
@@ -340,6 +386,48 @@ class NotchApp(App[None]):
     def action_move_up(self) -> None:
         if isinstance(self.focused, ListView):
             self.focused.action_cursor_up()
+
+    def action_add_tag(self) -> None:
+        if self.selected and not self.editing:
+            self.push_screen(NamePrompt("Add a tag", "Tag name"), self._tag_entered)
+
+    def _tag_entered(self, name: str | None) -> None:
+        if name and self.selected:
+            try:
+                self.selected = add_tag(self.selected.id, name, db=self.database)
+                self.select_note(self.selected)
+                self.run_worker(self.refresh_notes(), exclusive=True)
+                self.run_worker(self.refresh_organization(), group="organization", exclusive=True)
+            except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                self._show_error(exc)
+
+    def action_remove_tag(self) -> None:
+        if self.selected and self.selected.tags and not self.editing:
+            self.push_screen(NamePrompt("Remove a tag", "Existing tag name"), self._tag_removed)
+
+    def _tag_removed(self, name: str | None) -> None:
+        if name and self.selected:
+            try:
+                self.selected = remove_tag(self.selected.id, name, db=self.database)
+                self.select_note(self.selected)
+                self.run_worker(self.refresh_notes(), exclusive=True)
+                self.run_worker(self.refresh_organization(), group="organization", exclusive=True)
+            except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                self._show_error(exc)
+
+    def action_set_collection(self) -> None:
+        if self.selected and not self.editing:
+            self.push_screen(NamePrompt("Set collection (blank clears it)", "Collection name"), self._collection_entered)
+
+    def _collection_entered(self, name: str | None) -> None:
+        if name is not None and self.selected:
+            try:
+                self.selected = set_collection(self.selected.id, name or None, db=self.database)
+                self.select_note(self.selected)
+                self.run_worker(self.refresh_notes(), exclusive=True)
+                self.run_worker(self.refresh_organization(), group="organization", exclusive=True)
+            except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+                self._show_error(exc)
 
     def action_delete_note(self) -> None:
         if self.selected:

@@ -1,7 +1,6 @@
 import asyncio
 
-from notch.core.notes import list_notes
-from notch.core.notes import create_note
+from notch.core.notes import create_note, get_note, list_notes
 from notch.tui.app import NotchApp
 
 
@@ -70,3 +69,37 @@ def test_tui_delete_requires_confirmation(db):
             await pilot.pause()
     asyncio.run(exercise())
     assert list_notes(db=db) == []
+
+
+def test_tui_edits_tags_and_collection(db):
+    note = create_note("Organize in TUI", db=db)
+    async def exercise():
+        app = NotchApp(database_path=db.path)
+        async with app.run_test(size=(100, 32)) as pilot:
+            await pilot.pause()
+            app.select_note(note)
+            app.show_editor(False)
+            await pilot.press("t")
+            await pilot.pause()
+            app.screen.query_one("#name-input").value = "work"
+            await pilot.press("enter")
+            await pilot.pause()
+            await pilot.press("c")
+            await pilot.pause()
+            app.screen.query_one("#name-input").value = "projects"
+            await pilot.press("enter")
+            await pilot.pause()
+            await pilot.press("t")
+            await pilot.pause()
+            app.screen.query_one("#name-input").value = "ideas"
+            await pilot.press("enter")
+            await pilot.pause()
+            await pilot.press("r")
+            await pilot.pause()
+            app.screen.query_one("#name-input").value = "work"
+            await pilot.press("enter")
+            await pilot.pause()
+    asyncio.run(exercise())
+    result = get_note(note.id, db=db)
+    assert result.tags == ("ideas",)
+    assert result.collection == "projects"

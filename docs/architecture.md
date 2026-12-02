@@ -8,7 +8,7 @@
 - `notch/db`: SQLite connections, transactions, data-directory resolution, and versioned SQL migrations.
 - `notch/models.py`: immutable records returned to interfaces.
 
-The CLI and TUI pass the same `Database` instance into core operations. SQLite is the source of truth; FTS5 is maintained by database triggers.
+The CLI and TUI pass the same `Database` instance into core operations. Both interfaces support search and organization; the TUI can assign/remove tags and assign or clear collections from its note view. SQLite is the source of truth; FTS5 is maintained by database triggers.
 
 ## V1 schema
 

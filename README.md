@@ -52,6 +52,8 @@ Use `notch --help` or `notch COMMAND --help` for all options. `notch --version` 
 - `d`: open delete confirmation
 - `/`: search
 - `p`: pin or unpin the selected note
+- `t`: add a tag; `r`: remove a tag
+- `c`: assign a collection (submit a blank name to clear it)
 - `Enter`: open the selected note or sidebar section
 - `j` / `k` and arrow keys: move through focused lists
 - `Ctrl+S`: save an edit
