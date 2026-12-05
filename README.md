@@ -2,11 +2,11 @@
 
 NOTCH is a keyboard-first terminal workspace for capturing, organizing, and retrieving personal notes. The full-screen Textual interface and direct Typer commands use the same Python core and SQLite database.
 
-## Requirements
+## Requirements and platform support
 
-- Supported at runtime: macOS, Windows, and Linux (including WSL)
-- Python 3.11 or newer
-- SQLite with FTS5 enabled (the application checks this during database initialization)
+- The Python package requires Python 3.11 or newer (`requires-python = ">=3.11"`).
+- NOTCH requires SQLite with FTS5 enabled; the application checks this when it initializes the database.
+- `install.sh` targets macOS, Linux, and WSL. `install.ps1` targets Windows PowerShell. These installer targets are separate from the Python package's version requirement; the project does not declare a tested operating-system matrix.
 
 ## Install a stable release
 
@@ -22,21 +22,13 @@ In Windows PowerShell, use:
 irm https://raw.githubusercontent.com/ankush-exe/notch/main/install.ps1 | iex
 ```
 
-The installers require Python 3.11 or newer with SQLite FTS5. They create an isolated environment under the user's home directory, install the `notch` command in `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`), and never need administrator privileges. Re-running the command upgrades to the latest stable release. The installers validate the official GitHub release metadata, source archive checksum, package name, and version before installing it. They keep prior environments so a failed upgrade leaves the previous version available.
+The installers require Python 3.11 or newer with SQLite FTS5. They create a per-version environment and a `notch` launcher without administrator privileges. On macOS/Linux/WSL, environments are under `~/.local/opt/notch` and the launcher is `~/.local/bin/notch`. On Windows, environments are under `%LOCALAPPDATA%\Programs\NOTCH` and the launcher is `%USERPROFILE%\.local\bin\notch.cmd`. Re-running the installer upgrades to the latest stable release. Both installers validate the release metadata, source archive checksum, package name, and version before activation. Previous environments are retained so a failed upgrade leaves the active version available.
 
-The repository does not yet have a published stable release. The command will become usable after V2 is merged and a stable GitHub release is published with a matching `v0.2.0` tag, `notch-0.2.0.tar.gz` source archive, and `SHA256SUMS` file. To prepare those assets from the merged release commit:
+The stable [v0.2.0 release](https://github.com/ankush-exe/notch/releases/tag/v0.2.0) includes `notch-0.2.0.tar.gz` and `SHA256SUMS`. The installers select the latest stable GitHub release and verify the archive before installation.
 
-```sh
-python -m pip install -c requirements-dev.lock build
-python -m build --sdist
-python -c 'import hashlib,pathlib; p=pathlib.Path("dist/notch-0.2.0.tar.gz"); print(hashlib.sha256(p.read_bytes()).hexdigest(), p.name)' > dist/SHA256SUMS
-```
+If the command is not found after installation, open a new terminal. The POSIX installer adds `~/.local/bin` to the active shell startup file when needed; you can add it to the current POSIX shell with `export PATH="$HOME/.local/bin:$PATH"`. The Windows installer adds `%USERPROFILE%\.local\bin` to the user PATH when needed; open a new terminal afterward.
 
-Upload both files to the GitHub release for `v0.2.0`. Do not publish a prerelease if you want the installer to find it.
-
-If the command is not found after installation, open a new terminal. The installers add `~/.local/bin` to the user's shell startup file or user PATH when needed. For a current POSIX shell, run `export PATH="$HOME/.local/bin:$PATH"`; in PowerShell, restart the terminal or add `$HOME\.local\bin` to the user PATH.
-
-If Python is not detected, install Python 3.11+ and rerun the installer. On macOS/Linux, select a specific interpreter with `NOTCH_PYTHON=/path/to/python3.11` before running `install.sh`. If installation reports missing FTS5, use a Python distribution whose SQLite build includes FTS5. Network errors can be retried; the installers do not switch the active version until the new environment passes validation.
+If Python is not detected, install Python 3.11+ and rerun the installer. On macOS/Linux/WSL, select a specific interpreter with `NOTCH_PYTHON=/path/to/python3.11` before running `install.sh`. If installation reports missing FTS5, use a Python distribution whose SQLite build includes FTS5. The installers do not switch the active version until the new environment passes validation.
 
 To uninstall the application, remove only the managed program and launcher. On macOS/Linux:
 
@@ -52,7 +44,7 @@ Remove-Item "$HOME\.local\bin\notch.cmd" -ErrorAction SilentlyContinue
 Remove-Item "$env:LOCALAPPDATA\Programs\NOTCH" -Recurse -Force -ErrorAction SilentlyContinue
 ```
 
-Uninstalling does not remove notes or configuration. You can also remove the marked NOTCH PATH block from your shell startup file; on Windows, remove `~/.local/bin` from the user PATH only if no other command there needs it. NOTCH stores data outside its install directory: macOS `~/Library/Application Support/NOTCH/notch.db`, Windows `%APPDATA%/NOTCH/notch.db`, and Linux `$XDG_DATA_HOME/notch/notch.db` or `~/.local/share/notch/notch.db`. Remove those files separately only if you intend to delete your notes.
+Uninstalling does not remove notes, databases, or configuration. The commands above remove only the application and launcher. NOTCH stores data separately: macOS `~/Library/Application Support/NOTCH/notch.db`, Windows `%APPDATA%/NOTCH/notch.db`, and Linux/WSL `$XDG_DATA_HOME/notch/notch.db` or `~/.local/share/notch/notch.db`. Remove the database separately only if you intend to delete your notes. You may also remove the marked NOTCH PATH block from your POSIX shell startup file or remove `%USERPROFILE%\.local\bin` from the Windows user PATH if no other commands use it.
 
 ## Install for development
 
@@ -63,6 +55,16 @@ python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -c requirements-dev.lock -e '.[dev]'
 ```
+
+In Windows PowerShell, from the repository root:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -c requirements-dev.lock -e ".[dev]"
+```
+
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that terminal, then activate the environment. The setting applies only to the current process.
 
 Run the application with `notch`. The first launch initializes the database.
 
@@ -133,4 +135,4 @@ See [docs/architecture.md](docs/architecture.md) for the module boundaries, V2 s
 
 ## License
 
-NOTCH is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text.
+NOTCH is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) for the full license text.
