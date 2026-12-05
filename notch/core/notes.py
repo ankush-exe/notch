@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import uuid
+import json
 from collections.abc import Iterable
 
 from notch.db.database import Database, get_database, utc_now
 from notch.core.names import clean_name, name_key
+from notch.core.tree import delete_node
 from notch.models import Note
 
 
@@ -14,7 +16,20 @@ def _note(db: Database, row) -> Note:
     with db.connect() as conn:
         tags = tuple(r[0] for r in conn.execute("SELECT t.name FROM tags t JOIN note_tags nt ON nt.tag_id=t.id WHERE nt.note_id=? ORDER BY t.name COLLATE NOCASE", (row["id"],)))
         collection = row["collection_name"] if "collection_name" in row.keys() else None
-    return Note(row["id"], row["title"], row["content"], row["created_at"], row["updated_at"], row["pinned_at"], collection, tags)
+        node = conn.execute(
+            "WITH RECURSIVE ancestors(id,parent_id,title,metadata,depth) AS (SELECT id,parent_id,title,metadata,0 FROM tree_nodes WHERE id=? UNION ALL "
+            "SELECT n.id,n.parent_id,n.title,n.metadata,a.depth+1 FROM tree_nodes n JOIN ancestors a ON n.id=a.parent_id) "
+            "SELECT parent_id,title,metadata FROM ancestors ORDER BY depth DESC",
+            (row["id"],),
+        ).fetchall()
+        workspace = conn.execute("SELECT w.name FROM workspaces w JOIN tree_nodes n ON n.workspace_id=w.id WHERE n.id=?", (row["id"],)).fetchone()
+    parent_id = node[-1][0] if node else None
+    path_parts = [item[1] for item in node]
+    if workspace:
+        path_parts.insert(0, workspace[0])
+    path = " / ".join(path_parts)
+    metadata = json.loads(node[-1][2]) if node and node[-1][2] else None
+    return Note(row["id"], row["title"], row["content"], row["created_at"], row["updated_at"], row["pinned_at"], collection, tags, parent_id, path, metadata)
 
 
 def _fetch(db: Database, note_id: str):
@@ -29,11 +44,13 @@ def _fetch(db: Database, note_id: str):
         return row
 
 
-def create_note(title: str, content: str = "", *, db: Database | None = None, tags: Iterable[str] = (), collection: str | None = None) -> Note:
+def create_note(title: str, content: str = "", *, db: Database | None = None, tags: Iterable[str] = (), collection: str | None = None, parent_id: str | None = None, workspace_id: str = "default", metadata: dict | None = None) -> Note:
     db = db or get_database()
     title = title.strip()
     if not title:
         raise ValueError("A note title cannot be empty.")
+    if metadata is not None and not isinstance(metadata, dict):
+        raise ValueError("Note metadata must be a JSON object or None.")
     normalized_tags: dict[str, str] = {}
     for tag in tags:
         cleaned = clean_name(tag, "Tag")
@@ -41,8 +58,16 @@ def create_note(title: str, content: str = "", *, db: Database | None = None, ta
     collection_name = clean_name(collection, "Collection") if collection is not None else None
     now = utc_now()
     with db.transaction() as conn:
+        if not conn.execute("SELECT 1 FROM workspaces WHERE id=?", (workspace_id,)).fetchone():
+            raise ValueError(f"No workspace found with ID '{workspace_id}'.")
+        if parent_id is not None:
+            parent = conn.execute("SELECT kind,workspace_id FROM tree_nodes WHERE id=?", (parent_id,)).fetchone()
+            if parent is None:
+                raise ValueError(f"No parent node found with ID '{parent_id}'.")
+            if parent[1] != workspace_id:
+                raise ValueError("Nodes cannot be created in a different workspace.")
         note_id = uuid.uuid4().hex[:12]
-        while conn.execute("SELECT 1 FROM notes WHERE id=?", (note_id,)).fetchone():
+        while conn.execute("SELECT 1 FROM tree_nodes WHERE id=?", (note_id,)).fetchone():
             note_id = uuid.uuid4().hex[:12]
         collection_id = None
         if collection_name is not None:
@@ -54,6 +79,8 @@ def create_note(title: str, content: str = "", *, db: Database | None = None, ta
             else:
                 conn.execute("UPDATE collections SET updated_at=? WHERE id=?", (now, collection_id))
         conn.execute("INSERT INTO notes(id,title,content,created_at,updated_at,collection_id) VALUES(?,?,?,?,?,?)", (note_id, title, content, now, now, collection_id))
+        order = conn.execute("SELECT COALESCE(MAX(sort_order),-1)+1 FROM tree_nodes WHERE workspace_id=? AND parent_id IS ?", (workspace_id, parent_id)).fetchone()[0]
+        conn.execute("INSERT INTO tree_nodes(id,workspace_id,parent_id,kind,title,sort_order,metadata,created_at,updated_at) VALUES(?,?,?,'note',?,?,?,?,?)", (note_id, workspace_id, parent_id, title, order, json.dumps(metadata, ensure_ascii=False, separators=(",", ":")) if metadata is not None else None, now, now))
         for key, name in normalized_tags.items():
             row = conn.execute("SELECT id FROM tags WHERE name_key=?", (key,)).fetchone()
             tag_id = row[0] if row else uuid.uuid4().hex
@@ -119,9 +146,7 @@ def edit_note(note_id: str, *, title: str | None = None, content: str | None = N
 def delete_note(note_id: str, *, db: Database | None = None) -> None:
     db = db or get_database()
     current = get_note(note_id, db=db)
-    with db.transaction() as conn:
-        conn.execute("DELETE FROM notes WHERE id=?", (current.id,))
-        conn.execute("DELETE FROM tags WHERE NOT EXISTS (SELECT 1 FROM note_tags WHERE tag_id=tags.id)")
+    delete_node(current.id, db=db)
 
 
 def set_pinned(note_id: str, pinned: bool, *, db: Database | None = None) -> Note:
