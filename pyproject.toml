@@ -8,9 +8,12 @@ dynamic = ["version"]
 description = "A keyboard-first terminal workspace for your notes"
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "Apache-2.0"
 dependencies = ["textual>=0.58,<2", "typer>=0.15,<0.16"]
-classifiers = ["Programming Language :: Python :: 3", "Programming Language :: Python :: 3.11"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+]
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
