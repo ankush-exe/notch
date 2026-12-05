@@ -1,5 +1,6 @@
 # Reviewed dependency set for reproducible local development and tests.
 # Refresh this file deliberately when dependency upgrades are intended.
+build==1.6.1
 click==8.1.8
 iniconfig==2.3.1
 linkify-it-py==2.2.0
@@ -9,6 +10,7 @@ mdurl==0.1.2
 packaging==26.4
 platformdirs==4.14.9
 pluggy==1.7.0
+pyproject_hooks==1.3.3
 Pygments==2.21.0
 pytest==8.4.2
 rich==15.0.0

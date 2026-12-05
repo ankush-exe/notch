@@ -2,29 +2,35 @@
 
 ## Boundaries
 
-- `notch/cli`: Typer argument parsing and terminal output.
-- `notch/tui`: Textual navigation, editor, search, and confirmation screens.
-- `notch/core`: shared note, search, organization, and export operations. It has no dependency on either interface.
-- `notch/db`: SQLite connections, transactions, data-directory resolution, and versioned SQL migrations.
-- `notch/models.py`: immutable records returned to interfaces.
+- `notch/cli`: Typer commands for quick capture, hierarchy access, search, organization, and exports.
+- `notch/tui`: a keyboard-only, two-panel Textual explorer and Markdown editor. Note creation and rename happen inline; search is opened on demand. The app starts Textual with mouse reporting disabled.
+- `notch/core`: shared note, tree, search, organization, and export operations.
+- `notch/db`: SQLite connections and transactional, versioned migrations.
+- `notch/models.py`: immutable workspace, tree-node, and note records.
 
-The CLI and TUI pass the same `Database` instance into core operations. Both interfaces support search and organization; the TUI can assign/remove tags and assign or clear collections from its note view. SQLite is the source of truth; FTS5 is maintained by database triggers.
+SQLite is the source of truth. The V1 note operations remain available and the CLI and TUI share those core services.
 
-## V1 schema
+## V2 schema
 
-- `notes`: opaque ID, title, Markdown content, created/updated timestamps, nullable pinned timestamp, nullable collection foreign key.
-- `tags`: unique display name and Unicode case-folded unique key.
-- `note_tags`: many-to-many relation with cascading foreign keys.
-- `collections`: unique display name and Unicode case-folded key; a note belongs to zero or one collection.
-- `notes_fts`: FTS5 title/content index, synchronized by insert/update/delete triggers.
-- `schema_migrations`: applied migration numbers and timestamps.
+- `workspaces`: workspace IDs, names, and timestamps. A new database starts with a `default` workspace. The simplified TUI opens that workspace, or the workspace containing a note opened directly by ID.
+- `tree_nodes`: stable IDs, workspace IDs, nullable parent IDs, `folder` or `note` kind, title, sibling order, optional JSON metadata, and timestamps. A composite parent foreign key prevents cross-workspace references. Triggers prevent folders from being placed below notes and stop cycles.
+- `notes`: Markdown payload, timestamps, pin state, and optional collection. Existing note IDs stay unchanged. Note titles are synchronized with the corresponding tree node.
+- `tags`, `note_tags`, and `collections`: retained V1 organization tables.
+- `notes_fts`: retained FTS5 title/content index, synchronized by triggers. Search can combine text with `tag:` and `collection:` filters; results include the full tree path.
+- `schema_migrations`: applied versions and timestamps.
 
-Foreign keys are enabled on every connection. Initialization is idempotent, creates the data directory as needed, and applies migrations transactionally. The application refuses a database with a migration version newer than it supports. It does not automatically repair, replace, or delete database files.
+Folders can contain folders and notes. Notes can contain child notes. Moving nodes is constrained to the current workspace, and deleting a folder or note removes its descendants and note payloads in the same transaction. Node order is stored as a sibling `sort_order`.
 
-## Search and exports
+## Migration and data safety
 
-Search tokenizes input into literal words and joins those terms with FTS5 `AND`, so users cannot inject FTS operators. Results are ranked by FTS5 relevance. Markdown exports preserve the body and add a title heading; plain-text exports use a title underline. Individual exports refuse an existing target. Bulk exports preflight collisions and use exclusive file creation.
+Migration 001 creates the V1 schema. Migration 002 transactionally creates the default workspace and tree table, then inserts one root note node for every existing note. It leaves note IDs, Markdown, timestamps, tags, collections, pin state, and FTS data in place. A migration error rolls back that migration; the application does not drop or replace a database. Databases with a newer schema are refused.
 
-## V1 limits
+Foreign keys are enabled on each connection. Core mutations use SQLite transactions. The recursive path and descendant queries use CTEs, and the FTS query treats user terms as literal words rather than FTS operators.
 
-V1 stores one database per user profile and supports local notes, tags, one collection per note, pinning, search, and file exports. It does not implement tasks, sync, accounts, collaboration, plugins, AI, or network services. The editor is in-app; there is no external-editor integration. No automatic backup/restore workflow is provided yet, so users should back up `notch.db` before moving or replacing it.
+## V1 functionality retained
+
+Quick capture, note editing and viewing, tags, collections, pinning, literal FTS search, Markdown/text exports, and direct CLI commands remain. The TUI focuses on tree navigation, inline note and folder operations, editor changes, and on-demand hierarchy-wide search. Search supports `tag:NAME` and `collection:NAME` filters. Export behavior continues to refuse overwriting existing files.
+
+## Current scope
+
+NOTCH is local-first and stores one or more workspaces in a user-selected SQLite file. It does not implement sync, accounts, collaboration, plugins, tasks, or network services. Existing V1 database files should still be backed up as a general data-safety practice before moving between application versions.

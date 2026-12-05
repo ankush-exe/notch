@@ -62,13 +62,15 @@ class Database:
         try:
             conn.execute("CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
             applied = {row[0] for row in conn.execute("SELECT version FROM schema_migrations")}
-            if any(version > 1 for version in applied):
+            if any(version > 2 for version in applied):
                 raise RuntimeError("This database was created by a newer NOTCH version. Update NOTCH before using it.")
-            migration = files("notch.db.migrations").joinpath("001_initial.sql").read_text(encoding="utf-8")
-            if 1 not in applied:
+            for version in (1, 2):
+                if version in applied:
+                    continue
+                migration = files("notch.db.migrations").joinpath(f"{version:03d}_" + ("initial.sql" if version == 1 else "hierarchy.sql")).read_text(encoding="utf-8")
                 try:
-                    conn.executescript("BEGIN IMMEDIATE;\n" + migration + f"\nINSERT INTO schema_migrations(version, applied_at) VALUES (1, '{utc_now()}');\nCOMMIT;")
-                except sqlite3.OperationalError as exc:
+                    conn.executescript("BEGIN IMMEDIATE;\n" + migration + f"\nINSERT INTO schema_migrations(version, applied_at) VALUES ({version}, '{utc_now()}');\nCOMMIT;")
+                except sqlite3.Error as exc:
                     conn.rollback()
                     if "fts5" in str(exc).lower():
                         raise RuntimeError("This Python SQLite build does not include FTS5; install Python with SQLite FTS5 support.") from exc

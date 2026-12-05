@@ -47,7 +47,7 @@ def test_cli_organization_filters_edit_and_bulk_export(db, tmp_path):
 def test_cli_version():
     result = CliRunner().invoke(app, ["--version"])
     assert result.exit_code == 0
-    assert "notch 0.1.0" in result.output
+    assert "notch 0.2.0" in result.output
 
 
 def test_global_database_option_applies_to_subcommands(db):
@@ -55,3 +55,18 @@ def test_global_database_option_applies_to_subcommands(db):
     created = runner.invoke(app, ["--db", str(db.path), "add", "Global path"])
     assert created.exit_code == 0, created.output
     assert "Global path" in runner.invoke(app, ["--db", str(db.path), "list"]).output
+
+
+def test_cli_can_build_hierarchy_and_filter_search(db):
+    runner = CliRunner()
+    option = ["--db", str(db.path)]
+    created_folder = runner.invoke(app, ["folder", "Computer Science", *option])
+    assert created_folder.exit_code == 0, created_folder.output
+    folder_id = created_folder.output.split()[2]
+    created_note = runner.invoke(app, ["add", "Python", "--parent", folder_id, "--content", "Decorators", "--tag", "study", *option])
+    assert created_note.exit_code == 0, created_note.output
+    note_id = created_note.output.split()[1]
+    result = runner.invoke(app, ["search", "decorators tag:study", *option])
+    assert result.exit_code == 0, result.output
+    assert "Computer Science / Python" in result.output
+    assert note_id in result.output

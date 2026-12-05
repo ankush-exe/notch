@@ -13,6 +13,7 @@ from notch.core.export import export_all, export_note
 from notch.core.notes import create_note, delete_note, edit_note, get_note, list_notes, set_pinned
 from notch.core.organization import add_tag, list_collections, list_tags, remove_tag, set_collection
 from notch.core.search import search_notes
+from notch.core.tree import create_folder, descendants
 from notch.db.database import get_database
 
 app = typer.Typer(help="A keyboard-first terminal workspace for your notes.", no_args_is_help=False, add_completion=True)
@@ -25,7 +26,7 @@ def _db_path(path: Path | None, ctx: typer.Context):
 
 def _render(note) -> str:
     pin = " [pinned]" if note.pinned_at else ""
-    return f"{note.id}  {note.title}{pin}"
+    return f"{note.id}  {note.path or note.title}{pin}"
 
 
 def _fail(exc: Exception) -> None:
@@ -49,7 +50,7 @@ def main_callback(ctx: typer.Context, db: Path | None = typer.Option(None, "--db
 
 
 @app.command()
-def add(ctx: typer.Context, text: str | None = typer.Argument(None, help="Quick-capture text."), title: str | None = typer.Option(None, "--title", "-t"), content: str | None = typer.Option(None, "--content", "-c"), tag: list[str] = typer.Option([], "--tag"), collection: str | None = typer.Option(None, "--collection"), db: Path | None = typer.Option(None, "--db")) -> None:
+def add(ctx: typer.Context, text: str | None = typer.Argument(None, help="Quick-capture text."), title: str | None = typer.Option(None, "--title", "-t"), content: str | None = typer.Option(None, "--content", "-c"), tag: list[str] = typer.Option([], "--tag"), collection: str | None = typer.Option(None, "--collection"), parent: str | None = typer.Option(None, "--parent", help="Parent note or folder ID."), db: Path | None = typer.Option(None, "--db")) -> None:
     """Create a note without opening the full-screen interface."""
     resolved_title = title or text
     resolved_content = content or ""
@@ -60,7 +61,7 @@ def add(ctx: typer.Context, text: str | None = typer.Argument(None, help="Quick-
         resolved_content = content if content is not None else typer.prompt("Content", default="")
     try:
         database = _db_path(db, ctx)
-        note = create_note(resolved_title, resolved_content, db=database, tags=tag, collection=collection)
+        note = create_note(resolved_title, resolved_content, db=database, tags=tag, collection=collection, parent_id=parent)
         typer.echo(f"Created {_render(get_note(note.id, db=database))}")
     except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
         _fail(exc)
@@ -75,6 +76,16 @@ def list_command(ctx: typer.Context, pinned: bool = typer.Option(False, "--pinne
             typer.echo("No notes found.")
         for note in notes:
             typer.echo(_render(note))
+    except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
+        _fail(exc)
+
+
+@app.command()
+def folder(ctx: typer.Context, title: str, parent: str | None = typer.Option(None, "--parent", help="Parent folder ID."), db: Path | None = typer.Option(None, "--db")) -> None:
+    """Create a folder in the workspace."""
+    try:
+        node = create_folder(title, parent_id=parent, db=_db_path(db, ctx))
+        typer.echo(f"Created folder {node.id}  {node.title}")
     except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
         _fail(exc)
 
@@ -99,6 +110,7 @@ def open(ctx: typer.Context, note_id: str, db: Path | None = typer.Option(None, 
     try:
         note = get_note(note_id, db=_db_path(db, ctx))
         typer.echo(f"{note.title}\n{'=' * len(note.title)}\n\n{note.content}")
+        typer.echo(f"\nPath: {note.path or note.title}")
         typer.echo(f"\nID: {note.id}  Created: {note.created_at}  Updated: {note.updated_at}")
         if note.tags:
             typer.echo("Tags: " + ", ".join(note.tags))
@@ -132,7 +144,9 @@ def delete(ctx: typer.Context, note_id: str, yes: bool = typer.Option(False, "--
         if not yes:
             if not sys.stdin.isatty():
                 _fail(ValueError("Use --yes to delete a note noninteractively."))
-            if not typer.confirm(f"Delete '{note.title}'?", abort=True):
+            child_count = len(descendants(note.id, db=database)) - 1
+            warning = f" and {child_count} nested node(s)" if child_count else ""
+            if not typer.confirm(f"Delete '{note.title}'{warning}?", abort=True):
                 return
         delete_note(note.id, db=database)
         typer.echo("Note deleted.")
