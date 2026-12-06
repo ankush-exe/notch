@@ -9,9 +9,7 @@ activated=0
 new_env=""
 temporary_dir=""
 current_link=""
-launcher_temp=""
 shiori_launcher_temp=""
-
 fail() {
     printf 'SHIORI installer: %s\n' "$1" >&2
     exit 1
@@ -53,8 +51,8 @@ command -v curl >/dev/null 2>&1 || fail "curl is required"
 command -v mktemp >/dev/null 2>&1 || fail "mktemp is required"
 
 python_bin=""
-if [ -n "${SHIORI_PYTHON:-${NOTCH_PYTHON:-}}" ]; then
-    selected_python=${SHIORI_PYTHON:-${NOTCH_PYTHON:-}}
+if [ -n "${SHIORI_PYTHON:-}" ]; then
+    selected_python=$SHIORI_PYTHON
     if command -v "$selected_python" >/dev/null 2>&1 && "$selected_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
         python_bin=$(command -v "$selected_python")
     else
@@ -74,14 +72,8 @@ if ! "$python_bin" -c 'import sqlite3; c=sqlite3.connect(":memory:"); c.execute(
     fail "Python was built without SQLite FTS5 support; install a Python distribution with FTS5 enabled"
 fi
 
-launcher="$user_bin/notch"
 shiori_launcher="$user_bin/shiori"
-if [ -L "$launcher" ]; then
-    fail "$launcher is a symlink; move it aside before installing NOTCH"
-fi
-if [ -e "$launcher" ] && ! grep -Fq '# NOTCH-MANAGED-LAUNCHER v1' "$launcher" 2>/dev/null; then
-    fail "$launcher already exists and is not managed by this installer; move it aside before installing SHIORI"
-fi
+notch_launcher="$user_bin/notch"
 if [ -L "$shiori_launcher" ] || { [ -e "$shiori_launcher" ] && ! grep -Fq '# SHIORI-MANAGED-LAUNCHER v1' "$shiori_launcher" 2>/dev/null; }; then
     fail "$shiori_launcher already exists and is not managed by this installer; move it aside before installing SHIORI"
 fi
@@ -115,7 +107,6 @@ cleanup() {
         rm -rf "$new_env"
     fi
     [ -z "$current_link" ] || rm -f "$current_link"
-    [ -z "$launcher_temp" ] || rm -f "$launcher_temp"
     [ -z "$shiori_launcher_temp" ] || rm -f "$shiori_launcher_temp"
     if [ -n "$temporary_dir" ] && [ -d "$temporary_dir" ]; then
         rm -rf "$temporary_dir"
@@ -250,7 +241,6 @@ fi
 run_id=$(date '+%Y%m%d%H%M%S').$$
 new_env="$install_root/venv-$release_version-$run_id"
 current_link="$install_root/.current-$run_id"
-launcher_temp="$user_bin/.notch-$run_id"
 shiori_launcher_temp="$user_bin/.shiori-$run_id"
 mkdir -p "$install_root" "$user_bin" || fail "could not create the user install directories"
 
@@ -279,17 +269,11 @@ PY
     fail "installed application validation failed; the existing NOTCH installation was left active"
 fi
 
-cat > "$launcher_temp" <<'EOF'
-#!/bin/sh
-# NOTCH-MANAGED-LAUNCHER v1
-exec "${HOME:?HOME must be set}/.local/opt/notch/current/bin/shiori" "$@"
-EOF
 cat > "$shiori_launcher_temp" <<'EOF'
 #!/bin/sh
 # SHIORI-MANAGED-LAUNCHER v1
 exec "${HOME:?HOME must be set}/.local/opt/notch/current/bin/shiori" "$@"
 EOF
-chmod 755 "$launcher_temp"
 chmod 755 "$shiori_launcher_temp"
 ln -s "$new_env" "$current_link" || fail "could not prepare the version switch"
 printf '%s\n' "$repository managed-install-v1" > "$managed_marker"
@@ -303,9 +287,6 @@ then
     fail "could not activate the new version; the existing NOTCH installation remains active"
 fi
 activated=1
-if ! mv -f "$launcher_temp" "$launcher"; then
-    fail "NOTCH was upgraded but the launcher could not be updated at $launcher"
-fi
 
 path_config=""
 case "${SHELL##*/}" in
@@ -323,24 +304,24 @@ esac
 case ":${PATH:-}:" in
     *":$user_bin:"*) ;;
     *)
-        if ! grep -Fq '# >>> NOTCH PATH >>>' "$path_config" 2>/dev/null; then
+        if ! grep -Fq '# >>> SHIORI PATH >>>' "$path_config" 2>/dev/null; then
             mkdir -p "$(dirname "$path_config")"
             if [ "${SHELL##*/}" = "fish" ]; then
                 cat >> "$path_config" <<'EOF'
 
-# >>> NOTCH PATH >>>
+# >>> SHIORI PATH >>>
 fish_add_path "$HOME/.local/bin"
-# <<< NOTCH PATH <<<
+# <<< SHIORI PATH <<<
 EOF
             else
                 cat >> "$path_config" <<'EOF'
 
-# >>> NOTCH PATH >>>
+# >>> SHIORI PATH >>>
 case ":$PATH:" in
   *":$HOME/.local/bin:"*) ;;
   *) export PATH="$HOME/.local/bin:$PATH" ;;
 esac
-# <<< NOTCH PATH <<<
+# <<< SHIORI PATH <<<
 EOF
             fi
         fi
@@ -353,5 +334,9 @@ EOF
 esac
 
 mv -f "$shiori_launcher_temp" "$shiori_launcher" || fail "SHIORI was upgraded but the launcher could not be updated at $shiori_launcher"
-printf 'SHIORI %s is installed. Run: shiori (or notch for compatibility)\n' "$release_version"
+# Remove only the obsolete launcher created by the previous SHIORI/NOTCH installer.
+if [ -f "$notch_launcher" ] && grep -Fq '# NOTCH-MANAGED-LAUNCHER v1' "$notch_launcher" 2>/dev/null; then
+    rm -f "$notch_launcher"
+fi
+printf 'SHIORI %s is installed. Run: shiori\n' "$release_version"
 printf 'Your notes and database were not changed; existing NOTCH data remains in use.\n'

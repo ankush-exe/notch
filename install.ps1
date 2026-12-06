@@ -5,10 +5,10 @@ $Repository = 'ankush-exe/shiori'
 $ApiUrl = "https://api.github.com/repos/$Repository/releases/latest"
 $InstallRoot = Join-Path $env:LOCALAPPDATA 'Programs\NOTCH'
 $UserBin = Join-Path $env:USERPROFILE '.local\bin'
+$NotchLauncherPath = Join-Path $UserBin 'notch.cmd'
 $TemporaryRoot = Join-Path ([System.IO.Path]::GetTempPath()) ("shiori-install-" + [guid]::NewGuid().ToString('N'))
 $NewEnvironment = $null
 $Activated = $false
-$LauncherTemp = $null
 $ShioriLauncherTemp = $null
 $CurrentTemp = $null
 
@@ -53,21 +53,11 @@ try {
     $Python = Get-CompatiblePython
     Invoke-ShioriPython -Python $Python -Arguments @('-c', 'import sqlite3; c=sqlite3.connect(":memory:"); c.execute("CREATE VIRTUAL TABLE temp.shiori_fts_check USING fts5(value)"); c.close()')
 
-    $LauncherPath = Join-Path $UserBin 'notch.cmd'
     $ShioriLauncherPath = Join-Path $UserBin 'shiori.cmd'
-    if (Test-Path $LauncherPath) {
-        $existingLauncher = Get-Content -Raw -ErrorAction Stop $LauncherPath
-        if ($existingLauncher -notmatch 'NOTCH-MANAGED-LAUNCHER v1') {
-            Stop-Install "$LauncherPath already exists and is not managed by this installer; move it aside before installing SHIORI."
-        }
-    }
-
-    foreach ($candidateLauncher in @($LauncherPath, $ShioriLauncherPath)) {
-        if (Test-Path $candidateLauncher) {
-            $content = Get-Content -Raw -ErrorAction Stop $candidateLauncher
-            if ($content -notmatch 'NOTCH-MANAGED-LAUNCHER v1' -and $content -notmatch 'SHIORI-MANAGED-LAUNCHER v1') {
-                Stop-Install "$candidateLauncher already exists and is not installer-managed."
-            }
+    if (Test-Path $ShioriLauncherPath) {
+        $content = Get-Content -Raw -ErrorAction Stop $ShioriLauncherPath
+        if ($content -notmatch 'SHIORI-MANAGED-LAUNCHER v1') {
+            Stop-Install "$ShioriLauncherPath already exists and is not installer-managed."
         }
     }
 
@@ -189,20 +179,7 @@ except Exception as error:
     }
 
     New-Item -ItemType Directory -Path $UserBin -Force | Out-Null
-    $launcherTemp = Join-Path $UserBin ".notch-$runId.cmd"
     $ShioriLauncherTemp = Join-Path $UserBin ".shiori-$runId.cmd"
-    @'
-@echo off
-rem NOTCH-MANAGED-LAUNCHER v1
-set "NOTCH_INSTALL_ROOT=%LOCALAPPDATA%\Programs\NOTCH"
-set "NOTCH_VERSION="
-set /p NOTCH_VERSION=<"%NOTCH_INSTALL_ROOT%\current.txt"
-if not defined NOTCH_VERSION (
-  echo NOTCH: installation pointer is missing. Re-run the installer. 1>&2
-  exit /b 1
-)
-"%NOTCH_INSTALL_ROOT%\versions\%NOTCH_VERSION%\Scripts\shiori.exe" %*
-'@ | Set-Content -LiteralPath $launcherTemp -Encoding ASCII
     @'
 @echo off
 rem SHIORI-MANAGED-LAUNCHER v1
@@ -223,8 +200,13 @@ if not defined NOTCH_VERSION (
         [IO.File]::Move($currentTemp, $currentFile)
     }
     $Activated = $true
-    Move-Item -LiteralPath $launcherTemp -Destination $LauncherPath -Force
     Move-Item -LiteralPath $ShioriLauncherTemp -Destination $ShioriLauncherPath -Force
+    if (Test-Path $NotchLauncherPath) {
+        $notchLauncher = Get-Content -Raw -LiteralPath $NotchLauncherPath
+        if ($notchLauncher -match '(?m)^rem NOTCH-MANAGED-LAUNCHER v1\s*$') {
+            Remove-Item -LiteralPath $NotchLauncherPath -Force
+        }
+    }
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     $pathEntries = @($userPath -split ';' | Where-Object { $_ })
@@ -232,7 +214,7 @@ if not defined NOTCH_VERSION (
         [Environment]::SetEnvironmentVariable('Path', (($pathEntries + $UserBin) -join ';'), 'User')
         Write-Host "Added $UserBin to your user PATH. Open a new terminal to use the shiori command."
     }
-    Write-Host "SHIORI $ReleaseVersion is installed. Open a new terminal and run: shiori (or notch for compatibility)"
+    Write-Host "SHIORI $ReleaseVersion is installed. Open a new terminal and run: shiori"
     Write-Host 'Your notes and database were not changed; existing NOTCH data remains in use.'
 } catch {
     if ($_.Exception.Message -like 'SHIORI installer:*') { [Console]::Error.WriteLine($_.Exception.Message) }
@@ -244,9 +226,6 @@ if not defined NOTCH_VERSION (
     }
     if ($ShioriLauncherTemp -and (Test-Path $ShioriLauncherTemp)) {
         Remove-Item -LiteralPath $ShioriLauncherTemp -Force -ErrorAction SilentlyContinue
-    }
-    if ($LauncherTemp -and (Test-Path $LauncherTemp)) {
-        Remove-Item -LiteralPath $LauncherTemp -Force -ErrorAction SilentlyContinue
     }
     if ($CurrentTemp -and (Test-Path $CurrentTemp)) {
         Remove-Item -LiteralPath $CurrentTemp -Force -ErrorAction SilentlyContinue

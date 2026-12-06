@@ -17,13 +17,10 @@ from shiori.db.database import Database, default_db_path, get_database
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_primary_and_compatibility_entry_points_share_application():
+def test_shiori_is_the_only_cli_entry_point():
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())
     assert project["project"]["name"] == "shiori"
-    assert project["project"]["scripts"] == {
-        "shiori": "shiori.main:main",
-        "notch": "shiori.main:main",
-    }
+    assert project["project"]["scripts"] == {"shiori": "shiori.main:main"}
 
 
 def _set_linux_data_root(monkeypatch, root: Path) -> tuple[Path, Path]:
@@ -138,5 +135,8 @@ def test_installer_release_identity_contract():
         assert "SHA256" in source
         assert '"project", {}).get("name") != "shiori"' in source
         assert "shiori.exe" in source or "bin/shiori" in source
-    assert "notch.exe" not in powershell
-    assert "notch" in shell and "notch.cmd" in powershell
+    assert "$NotchLauncherPath = Join-Path $UserBin 'notch.cmd'" in powershell
+    assert "NOTCH-MANAGED-LAUNCHER v1" in powershell and "Remove-Item -LiteralPath $NotchLauncherPath" in powershell
+    assert 'notch_launcher="$user_bin/notch"' in shell
+    assert "# NOTCH-MANAGED-LAUNCHER v1" in shell and 'rm -f "$notch_launcher"' in shell
+    assert 'notch (for compatibility)' not in shell + powershell

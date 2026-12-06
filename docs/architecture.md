@@ -2,7 +2,7 @@
 
 ## Boundaries
 
-- `shiori/cli`: Typer commands for quick capture, hierarchy access, search, organization, and exports. Both `shiori` and the compatibility `notch` entry point target the same command application.
+- `shiori/cli`: Typer commands for quick capture, hierarchy access, search, organization, and exports. The `shiori` entry point targets the command application.
 - `shiori/tui`: a keyboard-only, two-panel Textual explorer and Markdown editor. Note creation and rename happen inline; search is opened on demand. The app starts Textual with mouse reporting disabled.
 - `shiori/core`: shared note, tree, search, organization, and export operations.
 - `shiori/db`: SQLite connections, legacy NOTCH database discovery and transactional, versioned migrations.

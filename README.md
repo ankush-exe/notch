@@ -26,15 +26,15 @@ irm https://raw.githubusercontent.com/ankush-exe/shiori/main/install.ps1 | iex
 
 Both scripts install into an isolated environment in a user-owned directory and do not require administrator privileges. They validate the stable GitHub release metadata, source archive SHA256, package name and version, and Python's SQLite FTS5 support before activation. On macOS/Linux/WSL, launchers are in `~/.local/bin`; Windows uses `%USERPROFILE%\.local\bin`. Open a new terminal if the installer added that directory to PATH.
 
-On POSIX systems, set `SHIORI_PYTHON=/path/to/python3.11` to select an interpreter. `NOTCH_PYTHON` remains accepted as an upgrade compatibility variable. On Windows, the installer searches the Python launcher and user-installed Python commands for version 3.11 or newer.
+On POSIX systems, set `SHIORI_PYTHON=/path/to/python3.11` to select an interpreter. On Windows, the installer searches the Python launcher and user-installed Python commands for version 3.11 or newer.
 
 The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer reuses the prior per-user application directory so it can upgrade an existing installation safely.
 
-The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. The first SHIORI release is version `0.2.1` and requires a fresh `shiori-0.2.1.tar.gz` archive and matching `SHA256SUMS`. The existing `v0.2.0` release and tag remain unchanged.
+The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. SHIORI `0.3.0` requires a `shiori-0.3.0.tar.gz` archive and matching `SHA256SUMS`. The existing `v0.2.0` release and tag remain unchanged.
 
 ## Upgrade from NOTCH
 
-Install SHIORI with the command above. Existing NOTCH commands and SHIORI use the same application and database resolver after upgrade. The installer keeps old version environments and does not move, overwrite or delete the database. The `notch` command remains installed as a compatibility alias and accepts the same arguments as `shiori`.
+Install SHIORI with the command above. Existing notes remain available through SHIORI after upgrade. The installer keeps old version environments and does not move, overwrite or delete the database.
 
 The legacy database filename remains `notch.db`. If a database is found at the previous NOTCH path, SHIORI continues using it. If both the old NOTCH path and new SHIORI path contain database files, startup stops and prints both locations; select one explicitly with `--db PATH`. It will not pick a database or merge files automatically. Schema migrations remain transactional.
 
@@ -77,9 +77,9 @@ shiori --help
 shiori --version
 ```
 
-`notch` invokes the same commands for compatibility. `shiori edit NOTE_ID` without field options opens the note in the TUI editor. Noninteractive deletion requires `--yes`. Add tags and collections with `shiori tag NOTE_ID work` and `shiori collect NOTE_ID projects`; list names with `shiori collections`. Filter with `shiori list --tag work` or `shiori list --collection projects`. Search supports `tag:NAME` and `collection:NAME` filters. Export refuses to overwrite existing files.
+`shiori edit NOTE_ID` without field options opens the note in the TUI editor. Noninteractive deletion requires `--yes`. Add tags and collections with `shiori tag NOTE_ID work` and `shiori collect NOTE_ID projects`; list names with `shiori collections`. Filter with `shiori list --tag work` or `shiori list --collection projects`. Search supports `tag:NAME` and `collection:NAME` filters. Export refuses to overwrite existing files.
 
-Pass `--db PATH` to either command to select a database explicitly, for example `shiori list --db ./scratch.db`.
+Pass `--db PATH` to select a database explicitly, for example `shiori list --db ./scratch.db`.
 
 ## TUI keys
 
@@ -96,6 +96,17 @@ The TUI keeps a two-pane workspace explorer and Markdown editor. Mouse input is 
 
 Explorer shortcuts stay inactive while typing in the title or Markdown content.
 
+## Calligraphy intro
+
+Interactive terminal launches briefly draw the ten strokes of `栞` as Braille-dot paths, then reveal SHIORI and open the workspace. Press `Space` to skip. `shiori --no-animation` skips it for one launch; for the editor use `shiori --no-animation edit NOTE_ID`. To disable it persistently, set this in the user configuration file:
+
+```toml
+[ui]
+animation = false
+```
+
+The file is `~/Library/Application Support/shiori/config.toml` on macOS, `%APPDATA%\shiori\config.toml` on Windows, and `$XDG_CONFIG_HOME/shiori/config.toml` (default `~/.config/shiori/config.toml`) on Linux and WSL. `SHIORI_NO_ANIMATION=1` also disables it for a process. Non-TTY, `TERM=dumb`, non-UTF-8, and headless launches skip the animation. It adds no wait to commands such as `--help`, `--version`, `add`, or `search`. The terminal's configured font supplies Japanese glyph fallback for the workspace title.
+
 ## Database locations
 
 SHIORI keeps notes outside the source tree and retains the `notch.db` filename.
@@ -110,21 +121,19 @@ On first launch, SHIORI checks the legacy path before creating a database in the
 
 ## Uninstall
 
-Uninstall removes application files and launchers only. It does not delete databases or notes. On macOS/Linux/WSL:
+To remove the command launcher without touching existing application environments, databases or notes, run this on macOS/Linux/WSL:
 
 ```sh
-rm -f "$HOME/.local/bin/shiori" "$HOME/.local/bin/notch"
-rm -rf "$HOME/.local/opt/notch"
+rm -f "$HOME/.local/bin/shiori"
 ```
 
 On Windows PowerShell:
 
 ```powershell
-Remove-Item "$HOME\.local\bin\shiori.cmd", "$HOME\.local\bin\notch.cmd" -ErrorAction SilentlyContinue
-Remove-Item "$env:LOCALAPPDATA\Programs\NOTCH" -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item "$HOME\.local\bin\shiori.cmd" -ErrorAction SilentlyContinue
 ```
 
-The old application directory name is retained for upgrade compatibility. Remove database files separately only when you intend to permanently delete your notes. Remove the installer-managed PATH entry only if no other commands use that directory.
+Existing application environments and database files are retained. Remove database files separately only when you intend to permanently delete your notes. Remove the installer-managed PATH entry only if no other commands use that directory.
 
 ## Tests and architecture
 

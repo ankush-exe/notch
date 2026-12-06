@@ -20,7 +20,6 @@ dev = ["pytest>=8,<9"]
 
 [project.scripts]
 shiori = "shiori.main:main"
-notch = "shiori.main:main"
 
 [tool.setuptools.packages.find]
 include = ["shiori*"]

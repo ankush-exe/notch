@@ -19,6 +19,18 @@ from shiori.db.database import get_database
 app = typer.Typer(help="Your thoughts. Never lost.", no_args_is_help=False, add_completion=True)
 
 
+def _open_tui(*, database_path: Path | None, ctx: typer.Context, initial_note_id: str | None = None, start_editing: bool = False) -> None:
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        _fail(ValueError("The interactive workspace requires a terminal."))
+    from shiori.tui.app import ShioriApp
+    ShioriApp(
+        database_path=database_path,
+        initial_note_id=initial_note_id,
+        start_editing=start_editing,
+        no_animation=bool((ctx.obj or {}).get("no_animation")),
+    ).run()
+
+
 def _db_path(path: Path | None, ctx: typer.Context):
     selected_path = path or (ctx.obj or {}).get("db")
     return get_database(selected_path)
@@ -35,16 +47,16 @@ def _fail(exc: Exception) -> None:
 
 
 @app.callback(invoke_without_command=True)
-def main_callback(ctx: typer.Context, db: Path | None = typer.Option(None, "--db", help="Database file path (useful for scripts and tests)."), version: bool = typer.Option(False, "--version", help="Show the SHIORI version.")) -> None:
+def main_callback(ctx: typer.Context, db: Path | None = typer.Option(None, "--db", help="Database file path (useful for scripts and tests)."), version: bool = typer.Option(False, "--version", help="Show the SHIORI version."), no_animation: bool = typer.Option(False, "--no-animation", help="Skip the calligraphy intro.")) -> None:
     ctx.ensure_object(dict)
     ctx.obj["db"] = db
+    ctx.obj["no_animation"] = no_animation
     if version:
         typer.echo(f"shiori {__version__}")
         raise typer.Exit()
     if ctx.invoked_subcommand is None:
-        from shiori.tui.app import ShioriApp
         try:
-            ShioriApp(database_path=db).run()
+            _open_tui(database_path=db, ctx=ctx)
         except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
             _fail(exc)
 
@@ -124,11 +136,10 @@ def open(ctx: typer.Context, note_id: str, db: Path | None = typer.Option(None, 
 def edit(ctx: typer.Context, note_id: str, title: str | None = typer.Option(None, "--title", "-t"), content: str | None = typer.Option(None, "--content", "-c"), db: Path | None = typer.Option(None, "--db")) -> None:
     """Edit a note; without field options, open it in the TUI editor."""
     try:
-        database = _db_path(db, ctx)
         if title is None and content is None:
-            from shiori.tui.app import ShioriApp
-            ShioriApp(database_path=db, initial_note_id=note_id, start_editing=True).run()
+            _open_tui(database_path=db, ctx=ctx, initial_note_id=note_id, start_editing=True)
             return
+        database = _db_path(db, ctx)
         note = edit_note(note_id, title=title, content=content, db=database)
         typer.echo(f"Updated {_render(note)}")
     except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
