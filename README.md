@@ -18,7 +18,7 @@ On macOS, Linux or WSL, install or update the latest stable release with:
 curl -fsSL https://raw.githubusercontent.com/ankush-exe/shiori/main/install.sh | bash
 ```
 
-The installer requires `curl`, Python 3.11 or newer, and a Python build with SQLite FTS5 enabled. It checks these requirements before activating SHIORI. `install.sh` supports macOS, Linux and WSL. In Windows PowerShell, the corresponding installer is:
+The installer requires `curl`, Python 3.11 or newer, and a Python build with SQLite FTS5 enabled. It checks these requirements before activating SHIORI. `install.sh` supports macOS, Linux and WSL. In Windows PowerShell, use the supported PowerShell installer:
 
 ```powershell
 irm https://raw.githubusercontent.com/ankush-exe/shiori/main/install.ps1 | iex
@@ -33,17 +33,13 @@ shiori --version
 shiori
 ```
 
-Run the same install command again to update to the latest stable release. To uninstall, remove the launcher as described in [Uninstall](#uninstall); installed environments and notes are retained.
+Run the same installation command again to install or update to the latest stable release. To uninstall, remove the launcher as described in [Uninstall](#uninstall); installed environments and notes are retained.
 
-The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer reuses the prior per-user application directory so it can upgrade an existing installation safely.
+## Updating SHIORI
 
-The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. SHIORI `0.3.0` requires a `shiori-0.3.0.tar.gz` archive and matching `SHA256SUMS`. The existing `v0.2.0` release and tag remain unchanged.
+The CLI does not currently provide `shiori update`, `shiori update --check`, or `shiori update --yes`, and SHIORI does not check for updates automatically. To check the installed version, run `shiori --version`; to see the latest stable release, visit [GitHub Releases](https://github.com/ankush-exe/shiori/releases). To install that release, run the installation command above again. The installer selects the latest stable release and does not require a confirmation flag.
 
-## Upgrade from NOTCH
-
-Install SHIORI with the command above. Existing notes remain available through SHIORI after upgrade. The installer keeps old version environments and does not move, overwrite or delete the database.
-
-The legacy database filename remains `notch.db`. If a database is found at the previous NOTCH path, SHIORI continues using it. If both the old NOTCH path and new SHIORI path contain database files, startup stops and prints both locations; select one explicitly with `--db PATH`. It will not pick a database or merge files automatically. Schema migrations remain transactional.
+Running the installer again preserves user notes, databases, configuration and workspaces. It installs a separate application environment and switches the command launcher after validating the new version. It does not automatically remove existing application environments.
 
 ## Install for development
 
@@ -116,15 +112,15 @@ The file is `~/Library/Application Support/shiori/config.toml` on macOS, `%APPDA
 
 ## Database locations
 
-SHIORI keeps notes outside the source tree and retains the `notch.db` filename.
+SHIORI stores notes in a local SQLite database outside the source tree. Default data directories are:
 
-| Platform | Existing NOTCH database | New SHIORI database |
-| --- | --- | --- |
-| macOS | `~/Library/Application Support/NOTCH/notch.db` | `~/Library/Application Support/SHIORI/notch.db` |
-| Windows | `%APPDATA%\NOTCH\notch.db` | `%APPDATA%\SHIORI\notch.db` |
-| Linux / WSL | `$XDG_DATA_HOME/notch/notch.db` or `~/.local/share/notch/notch.db` | `$XDG_DATA_HOME/shiori/notch.db` or `~/.local/share/shiori/notch.db` |
+| Platform | Default data directory |
+| --- | --- |
+| macOS | `~/Library/Application Support/SHIORI/` |
+| Windows | `%APPDATA%\SHIORI\` |
+| Linux / WSL | `$XDG_DATA_HOME/shiori/` or `~/.local/share/shiori/` |
 
-On first launch, SHIORI checks the legacy path before creating a database in the new path. A sole existing database is used in place. It does not move or recreate it. If both locations exist, choose the desired one with `--db PATH`.
+SHIORI preserves compatibility with existing databases and continues using previously supported database locations when applicable. Existing databases are not moved, overwritten, or deleted automatically. If more than one supported default database is found, SHIORI stops and requires you to select one explicitly with `--db PATH`. Schema migrations are transactional.
 
 ## Uninstall
 
