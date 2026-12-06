@@ -1,6 +1,6 @@
 from typer.testing import CliRunner
 
-from notch.cli.commands import app
+from shiori.cli.commands import app
 
 
 def test_cli_capture_search_pin_open_export_and_delete(db, tmp_path):
@@ -47,7 +47,7 @@ def test_cli_organization_filters_edit_and_bulk_export(db, tmp_path):
 def test_cli_version():
     result = CliRunner().invoke(app, ["--version"])
     assert result.exit_code == 0
-    assert "notch 0.2.0" in result.output
+    assert "shiori 0.2.0" in result.output
 
 
 def test_global_database_option_applies_to_subcommands(db):

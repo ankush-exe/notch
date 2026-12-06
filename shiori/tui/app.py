@@ -1,4 +1,4 @@
-"""Minimal keyboard-only two-panel terminal interface for NOTCH."""
+"""Minimal keyboard-only two-panel terminal interface for SHIORI."""
 
 from __future__ import annotations
 
@@ -13,9 +13,9 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import DescendantFocus
 from textual.widgets import Input, Static, TextArea
 
-from notch.core.notes import create_note, edit_note, get_note
-from notch.core.search import search_notes
-from notch.core.tree import (
+from shiori.core.notes import create_note, edit_note, get_note
+from shiori.core.search import search_notes
+from shiori.core.tree import (
     create_folder,
     delete_node,
     descendants,
@@ -23,8 +23,8 @@ from notch.core.tree import (
     list_nodes,
     rename_node,
 )
-from notch.db.database import Database, get_database
-from notch.models import Note, TreeNode
+from shiori.db.database import Database, get_database
+from shiori.models import Note, TreeNode
 
 
 class ExplorerView(VerticalScroll):
@@ -33,8 +33,8 @@ class ExplorerView(VerticalScroll):
     can_focus = True
 
 
-class NotchApp(App[None]):
-    TITLE = "NOTCH"
+class ShioriApp(App[None]):
+    TITLE = "SHIORI 栞"
     ENABLE_COMMAND_PALETTE = False
     CSS = """
     Screen {
@@ -856,4 +856,4 @@ class NotchApp(App[None]):
         self.exit()
 
 
-__all__ = ["NotchApp"]
+__all__ = ["ShioriApp"]

@@ -3,12 +3,12 @@ requires = ["setuptools==80.9.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "notch"
+name = "shiori"
 dynamic = ["version"]
-description = "A keyboard-first terminal workspace for your notes"
+description = "A keyboard-first terminal workspace for capturing, organizing and retrieving personal notes."
 readme = "README.md"
 requires-python = ">=3.11"
-license = "MIT"
+license = "Apache-2.0"
 dependencies = ["textual>=0.58,<2", "typer>=0.15,<0.16"]
 classifiers = ["Programming Language :: Python :: 3", "Programming Language :: Python :: 3.11"]
 
@@ -16,16 +16,17 @@ classifiers = ["Programming Language :: Python :: 3", "Programming Language :: P
 dev = ["pytest>=8,<9"]
 
 [project.scripts]
-notch = "notch.main:main"
+shiori = "shiori.main:main"
+notch = "shiori.main:main"
 
 [tool.setuptools.packages.find]
-include = ["notch*"]
+include = ["shiori*"]
 
 [tool.setuptools.dynamic]
-version = {attr = "notch.__version__"}
+version = {attr = "shiori.__version__"}
 
 [tool.setuptools.package-data]
-"notch.db.migrations" = ["*.sql"]
+"shiori.db.migrations" = ["*.sql"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

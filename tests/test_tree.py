@@ -3,11 +3,11 @@ from importlib.resources import files
 
 import pytest
 
-from notch.core.notes import create_note, get_note, list_notes
-from notch.core.organization import add_tag, set_collection
-from notch.core.search import search_notes
-from notch.core.tree import create_folder, create_workspace, delete_node, list_nodes, list_workspaces, move_node, node_path, reorder_node, set_metadata
-from notch.db.database import Database
+from shiori.core.notes import create_note, get_note, list_notes
+from shiori.core.organization import add_tag, set_collection
+from shiori.core.search import search_notes
+from shiori.core.tree import create_folder, create_workspace, delete_node, list_nodes, list_workspaces, move_node, node_path, reorder_node, set_metadata
+from shiori.db.database import Database
 
 
 def test_nested_folders_and_notes_have_stable_paths(db):
@@ -76,7 +76,7 @@ def test_v1_database_migrates_without_changing_note_data(tmp_path):
     path = tmp_path / "v1.db"
     db = Database(path)
     with sqlite3.connect(path) as conn:
-        conn.executescript(files("notch.db.migrations").joinpath("001_initial.sql").read_text())
+        conn.executescript(files("shiori.db.migrations").joinpath("001_initial.sql").read_text())
         conn.execute("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
         conn.execute("INSERT INTO schema_migrations VALUES(1,'now')")
         conn.execute("INSERT INTO collections VALUES('collection','Archive','archive','now','now')")
@@ -120,7 +120,7 @@ def test_metadata_workspaces_and_filter_search(db):
 def test_failed_migration_rolls_back_schema_and_keeps_v1_data(tmp_path):
     path = tmp_path / "broken-v1.db"
     with sqlite3.connect(path) as conn:
-        conn.executescript(files("notch.db.migrations").joinpath("001_initial.sql").read_text())
+        conn.executescript(files("shiori.db.migrations").joinpath("001_initial.sql").read_text())
         conn.execute("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
         conn.execute("INSERT INTO schema_migrations VALUES(1,'now')")
         conn.execute("INSERT INTO notes(id,title,content,created_at,updated_at) VALUES('empty-title','','body','created','updated')")

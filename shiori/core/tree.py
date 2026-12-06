@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import json
 import uuid
-from notch.db.database import Database, get_database, utc_now
-from notch.models import TreeNode, Workspace
+from shiori.db.database import Database, get_database, utc_now
+from shiori.models import TreeNode, Workspace
 
 
 def _id(conn) -> str:

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import uuid
 
-from notch.db.database import Database, get_database, utc_now
-from notch.core.notes import get_note
-from notch.core.names import clean_name, name_key
-from notch.models import Note
+from shiori.db.database import Database, get_database, utc_now
+from shiori.core.notes import get_note
+from shiori.core.names import clean_name, name_key
+from shiori.models import Note
 
 
 def add_tag(note_id: str, name: str, *, db: Database | None = None) -> Note:

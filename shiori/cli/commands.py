@@ -1,4 +1,4 @@
-"""Typer commands backed by NOTCH core services."""
+"""Typer commands backed by SHIORI core services."""
 
 from __future__ import annotations
 
@@ -8,15 +8,15 @@ import sqlite3
 
 import typer
 
-from notch import __version__
-from notch.core.export import export_all, export_note
-from notch.core.notes import create_note, delete_note, edit_note, get_note, list_notes, set_pinned
-from notch.core.organization import add_tag, list_collections, list_tags, remove_tag, set_collection
-from notch.core.search import search_notes
-from notch.core.tree import create_folder, descendants
-from notch.db.database import get_database
+from shiori import __version__
+from shiori.core.export import export_all, export_note
+from shiori.core.notes import create_note, delete_note, edit_note, get_note, list_notes, set_pinned
+from shiori.core.organization import add_tag, list_collections, list_tags, remove_tag, set_collection
+from shiori.core.search import search_notes
+from shiori.core.tree import create_folder, descendants
+from shiori.db.database import get_database
 
-app = typer.Typer(help="A keyboard-first terminal workspace for your notes.", no_args_is_help=False, add_completion=True)
+app = typer.Typer(help="Your thoughts. Never lost.", no_args_is_help=False, add_completion=True)
 
 
 def _db_path(path: Path | None, ctx: typer.Context):
@@ -35,16 +35,16 @@ def _fail(exc: Exception) -> None:
 
 
 @app.callback(invoke_without_command=True)
-def main_callback(ctx: typer.Context, db: Path | None = typer.Option(None, "--db", help="Database file path (useful for scripts and tests)."), version: bool = typer.Option(False, "--version", help="Show the NOTCH version.")) -> None:
+def main_callback(ctx: typer.Context, db: Path | None = typer.Option(None, "--db", help="Database file path (useful for scripts and tests)."), version: bool = typer.Option(False, "--version", help="Show the SHIORI version.")) -> None:
     ctx.ensure_object(dict)
     ctx.obj["db"] = db
     if version:
-        typer.echo(f"notch {__version__}")
+        typer.echo(f"shiori {__version__}")
         raise typer.Exit()
     if ctx.invoked_subcommand is None:
-        from notch.tui.app import NotchApp
+        from shiori.tui.app import ShioriApp
         try:
-            NotchApp(database_path=db).run()
+            ShioriApp(database_path=db).run()
         except (ValueError, OSError, RuntimeError, sqlite3.Error) as exc:
             _fail(exc)
 
@@ -126,8 +126,8 @@ def edit(ctx: typer.Context, note_id: str, title: str | None = typer.Option(None
     try:
         database = _db_path(db, ctx)
         if title is None and content is None:
-            from notch.tui.app import NotchApp
-            NotchApp(database_path=db, initial_note_id=note_id, start_editing=True).run()
+            from shiori.tui.app import ShioriApp
+            ShioriApp(database_path=db, initial_note_id=note_id, start_editing=True).run()
             return
         note = edit_note(note_id, title=title, content=content, db=database)
         typer.echo(f"Updated {_render(note)}")
@@ -213,7 +213,7 @@ def export(ctx: typer.Context, note_id: str | None = typer.Argument(None), all_n
         if all_notes:
             if note_id:
                 _fail(ValueError("Do not provide NOTE_ID with --all."))
-            directory = output or Path.cwd() / "notch-export"
+            directory = output or Path.cwd() / "shiori-export"
             paths = export_all(directory, format=format, db=database)
             typer.echo(f"Exported {len(paths)} notes to {directory}")
         else:
