@@ -76,7 +76,7 @@ def test_v1_database_migrates_without_changing_note_data(tmp_path):
     path = tmp_path / "v1.db"
     db = Database(path)
     with sqlite3.connect(path) as conn:
-        conn.executescript(files("shiori.db.migrations").joinpath("001_initial.sql").read_text())
+        conn.executescript(files("shiori.db.migrations").joinpath("001_initial.sql").read_text(encoding="utf-8"))
         conn.execute("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
         conn.execute("INSERT INTO schema_migrations VALUES(1,'now')")
         conn.execute("INSERT INTO collections VALUES('collection','Archive','archive','now','now')")
@@ -120,7 +120,7 @@ def test_metadata_workspaces_and_filter_search(db):
 def test_failed_migration_rolls_back_schema_and_keeps_v1_data(tmp_path):
     path = tmp_path / "broken-v1.db"
     with sqlite3.connect(path) as conn:
-        conn.executescript(files("shiori.db.migrations").joinpath("001_initial.sql").read_text())
+        conn.executescript(files("shiori.db.migrations").joinpath("001_initial.sql").read_text(encoding="utf-8"))
         conn.execute("CREATE TABLE schema_migrations(version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL)")
         conn.execute("INSERT INTO schema_migrations VALUES(1,'now')")
         conn.execute("INSERT INTO notes(id,title,content,created_at,updated_at) VALUES('empty-title','','body','created','updated')")

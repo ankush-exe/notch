@@ -95,7 +95,7 @@ def test_unicode_names_are_casefold_unique(db):
 def test_exports_and_no_overwrite(db, tmp_path: Path):
     note = create_note("A / Note", "body", db=db)
     md = tmp_path / "note.md"
-    assert export_note(note.id, md, db=db).read_text().startswith("# A / Note")
+    assert export_note(note.id, md, db=db).read_text(encoding="utf-8").startswith("# A / Note")
     with pytest.raises(FileExistsError):
         export_note(note.id, md, db=db)
     invalid = tmp_path / "invalid.txt"

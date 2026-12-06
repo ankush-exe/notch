@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_shiori_is_the_only_cli_entry_point():
-    project = tomllib.loads((ROOT / "pyproject.toml").read_text())
+    project = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     assert project["project"]["name"] == "shiori"
     assert project["project"]["scripts"] == {"shiori": "shiori.main:main"}
 
@@ -127,8 +127,8 @@ def test_powershell_installer_syntax():
 
 
 def test_installer_release_identity_contract():
-    shell = (ROOT / "install.sh").read_text()
-    powershell = (ROOT / "install.ps1").read_text()
+    shell = (ROOT / "install.sh").read_text(encoding="utf-8")
+    powershell = (ROOT / "install.ps1").read_text(encoding="utf-8")
     for source in (shell, powershell):
         assert "ankush-exe/shiori" in source
         assert 'shiori-{version}.tar.gz' in source or 'shiori-$ReleaseVersion.tar.gz' in source
