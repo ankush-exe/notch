@@ -1,62 +1,40 @@
-# NOTCH
+# SHIORI 栞
 
-NOTCH is a keyboard-first terminal workspace for capturing, organizing, and retrieving personal notes. The full-screen Textual interface and direct Typer commands use the same Python core and SQLite database.
+**Your thoughts. Never lost.**
+
+A keyboard-first terminal workspace for capturing, organizing and retrieving personal notes. SHIORI keeps Markdown notes, workspaces, folders, tags, collections and pins in a local SQLite database. The two-pane Textual interface and CLI use the same core services.
 
 ## Requirements
 
-- Supported at runtime: macOS, Windows, and Linux (including WSL)
 - Python 3.11 or newer
-- SQLite with FTS5 enabled (the application checks this during database initialization)
+- SQLite compiled with FTS5 support
+- macOS, Linux, WSL and Windows are installation targets. The installer scripts are platform-specific; only macOS is exercised in the current development environment. Linux, WSL and Windows installation instructions are provided for validation on those systems.
 
 ## Install a stable release
 
-On macOS, Linux, or WSL, install the latest stable GitHub release with:
+On macOS, Linux or WSL:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ankush-exe/notch/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ankush-exe/shiori/main/install.sh | sh
 ```
 
-In Windows PowerShell, use:
+In Windows PowerShell:
 
 ```powershell
-irm https://raw.githubusercontent.com/ankush-exe/notch/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/ankush-exe/shiori/main/install.ps1 | iex
 ```
 
-The installers require Python 3.11 or newer with SQLite FTS5. They create an isolated environment under the user's home directory, install the `notch` command in `~/.local/bin` (Windows: `%USERPROFILE%\.local\bin`), and never need administrator privileges. Re-running the command upgrades to the latest stable release. The installers validate the official GitHub release metadata, source archive checksum, package name, and version before installing it. They keep prior environments so a failed upgrade leaves the previous version available.
+Both scripts install into a user-owned isolated Python environment, validate the stable GitHub release metadata and SHA256 checksum, verify the package name and version, and check SQLite FTS5 before activation. They do not require administrator privileges. On macOS/Linux/WSL, the launchers are installed in `~/.local/bin`; Windows uses `%USERPROFILE%\.local\bin`. Open a new terminal if that directory was added to PATH.
 
-The repository does not yet have a published stable release. The command will become usable after V2 is merged and a stable GitHub release is published with a matching `v0.2.0` tag, `notch-0.2.0.tar.gz` source archive, and `SHA256SUMS` file. To prepare those assets from the merged release commit:
+The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer currently reuses the prior per-user application directory so it can upgrade an existing installation safely.
 
-```sh
-python -m pip install -c requirements-dev.lock build
-python -m build --sdist
-python -c 'import hashlib,pathlib; p=pathlib.Path("dist/notch-0.2.0.tar.gz"); print(hashlib.sha256(p.read_bytes()).hexdigest(), p.name)' > dist/SHA256SUMS
-```
+## Upgrade from NOTCH
 
-Upload both files to the GitHub release for `v0.2.0`. Do not publish a prerelease if you want the installer to find it.
+Install SHIORI with the command above. Existing NOTCH commands and SHIORI use the same application and database resolver after upgrade. The installer keeps old version environments and does not move, overwrite or delete the database. The `notch` command remains installed as a compatibility alias and accepts the same arguments as `shiori`.
 
-If the command is not found after installation, open a new terminal. The installers add `~/.local/bin` to the user's shell startup file or user PATH when needed. For a current POSIX shell, run `export PATH="$HOME/.local/bin:$PATH"`; in PowerShell, restart the terminal or add `$HOME\.local\bin` to the user PATH.
-
-If Python is not detected, install Python 3.11+ and rerun the installer. On macOS/Linux, select a specific interpreter with `NOTCH_PYTHON=/path/to/python3.11` before running `install.sh`. If installation reports missing FTS5, use a Python distribution whose SQLite build includes FTS5. Network errors can be retried; the installers do not switch the active version until the new environment passes validation.
-
-To uninstall the application, remove only the managed program and launcher. On macOS/Linux:
-
-```sh
-rm -f "$HOME/.local/bin/notch"
-rm -rf "$HOME/.local/opt/notch"
-```
-
-On Windows PowerShell:
-
-```powershell
-Remove-Item "$HOME\.local\bin\notch.cmd" -ErrorAction SilentlyContinue
-Remove-Item "$env:LOCALAPPDATA\Programs\NOTCH" -Recurse -Force -ErrorAction SilentlyContinue
-```
-
-Uninstalling does not remove notes or configuration. You can also remove the marked NOTCH PATH block from your shell startup file; on Windows, remove `~/.local/bin` from the user PATH only if no other command there needs it. NOTCH stores data outside its install directory: macOS `~/Library/Application Support/NOTCH/notch.db`, Windows `%APPDATA%/NOTCH/notch.db`, and Linux `$XDG_DATA_HOME/notch/notch.db` or `~/.local/share/notch/notch.db`. Remove those files separately only if you intend to delete your notes.
+The legacy database filename remains `notch.db`. If a database is found at the previous NOTCH path, SHIORI continues using it. If both the old NOTCH path and new SHIORI path contain database files, startup stops and prints both locations; select one explicitly with `--db PATH`. It will not pick a database or merge files automatically. Schema migrations remain transactional.
 
 ## Install for development
-
-From the repository root:
 
 ```sh
 python3.11 -m venv .venv
@@ -64,73 +42,85 @@ source .venv/bin/activate
 python -m pip install -c requirements-dev.lock -e '.[dev]'
 ```
 
-Run the application with `notch`. The first launch initializes the database.
+On Windows, activate with `.venv\Scripts\Activate.ps1`. Run `python -m pytest` to execute the test suite. Python package builds use `python -m build`.
 
-## Quick capture and CLI
-
-```sh
-notch add "Learn Docker networking"
-notch add --title "React hooks" --content "Study useEffect and useMemo"
-notch folder "Programming"
-notch add "Python" --parent FOLDER_ID
-notch list
-notch search "docker networking tag:work"
-notch open NOTE_ID
-notch edit NOTE_ID --title "New title" --content "Updated Markdown"
-notch delete NOTE_ID                 # asks for confirmation
-notch pin NOTE_ID
-notch unpin NOTE_ID
-```
-
-`notch edit NOTE_ID` without field options opens the note in the TUI editor. Delete without an interactive terminal requires `--yes`. Add tags and collections with `notch tag NOTE_ID work` and `notch collect NOTE_ID projects`; list available names with `notch collections`. Filter using `notch list --tag work` or `notch list --collection projects`. `notch search` accepts `tag:NAME` and `collection:NAME` filters alongside text.
-
-Export without overwriting existing files:
+## CLI
 
 ```sh
-notch export NOTE_ID --format markdown --output ./note.md
-notch export NOTE_ID --format text --output ./note.txt
-notch export --all --output ./notch-export --format markdown
+shiori add "Learn Docker networking"
+shiori add --title "React hooks" --content "Study useEffect and useMemo"
+shiori folder "Programming"
+shiori add "Python" --parent FOLDER_ID
+shiori list
+shiori search "docker networking tag:work"
+shiori open NOTE_ID
+shiori edit NOTE_ID --title "New title" --content "Updated Markdown"
+shiori delete NOTE_ID                 # asks for confirmation
+shiori pin NOTE_ID
+shiori unpin NOTE_ID
+shiori export NOTE_ID --format markdown --output ./note.md
+shiori --help
+shiori --version
 ```
 
-Use `notch --help` or `notch COMMAND --help` for all options. `notch --version` prints the installed version.
+`notch` invokes the same commands for compatibility. `shiori edit NOTE_ID` without field options opens the note in the TUI editor. Noninteractive deletion requires `--yes`. Add tags and collections with `shiori tag NOTE_ID work` and `shiori collect NOTE_ID projects`; list names with `shiori collections`. Filter with `shiori list --tag work` or `shiori list --collection projects`. Search supports `tag:NAME` and `collection:NAME` filters. Export refuses to overwrite existing files.
+
+Pass `--db PATH` to either command to select a database explicitly, for example `shiori list --db ./scratch.db`.
 
 ## TUI keys
 
-The TUI has two panes: a workspace explorer and a Markdown editor. Mouse input is disabled.
+The TUI keeps a two-pane workspace explorer and Markdown editor. Mouse input is disabled.
 
 - `j` / `k` or arrows: move through visible tree items; `gg` / `G`: first / last item
 - `h`: collapse an expanded item or move to its parent; `l`: expand or move into a child
 - `Enter`: open a note or expand/collapse a folder
 - `n`: create a note inline; `f`: create a folder inline; `r`: rename inline. Enter confirms and Esc cancels.
-- `d`: start deleting the selected item and its descendants; `y` or Enter confirms, Esc cancels
+- `d`: start deleting the selected item and descendants; `y` or Enter confirms, Esc cancels
 - `/`: search all notes; Enter shows results and Esc clears search
 - `Tab`: switch between explorer and editor; `Shift+Tab` in the editor focuses the title
 - `Ctrl+S`: save editor changes; `q`: quit
 
 Explorer shortcuts stay inactive while typing in the title or Markdown content.
 
-## Data and safety
+## Database locations
 
-NOTCH keeps its database outside the source tree. Default locations:
+SHIORI keeps notes outside the source tree and retains the `notch.db` filename.
 
-- macOS: `~/Library/Application Support/NOTCH/notch.db`
-- Windows: `%APPDATA%/NOTCH/notch.db`
-- Linux and other Unix: `$XDG_DATA_HOME/notch/notch.db` or `~/.local/share/notch/notch.db`
+| Platform | Existing NOTCH database | New SHIORI database |
+| --- | --- | --- |
+| macOS | `~/Library/Application Support/NOTCH/notch.db` | `~/Library/Application Support/SHIORI/notch.db` |
+| Windows | `%APPDATA%\NOTCH\notch.db` | `%APPDATA%\SHIORI\notch.db` |
+| Linux / WSL | `$XDG_DATA_HOME/notch/notch.db` or `~/.local/share/notch/notch.db` | `$XDG_DATA_HOME/shiori/notch.db` or `~/.local/share/shiori/notch.db` |
 
-For the TUI, pass `notch --db PATH`. For commands, pass `--db PATH`, for example `notch list --db ./scratch.db`. Tests always use temporary databases. Database schema changes are versioned and applied transactionally without dropping existing data. Migration 002 creates a default workspace and registers each existing note as a root node while preserving its ID, Markdown, timestamps, tags, collections, pins, and FTS index. Deleting a node removes its subtree after explicit confirmation. Exports use exclusive file creation and refuse to overwrite.
+On first launch, SHIORI checks the legacy path before creating a database in the new path. A sole existing database is used in place. It does not move or recreate it. If both locations exist, choose the desired one with `--db PATH`.
 
-## Tests
+## Uninstall
+
+Uninstall removes application files and launchers only. It does not delete databases or notes. For macOS/Linux/WSL, remove the launchers and the managed application directory:
+
+```sh
+rm -f "$HOME/.local/bin/shiori" "$HOME/.local/bin/notch"
+rm -rf "$HOME/.local/opt/notch"
+```
+
+For Windows PowerShell:
+
+```powershell
+Remove-Item "$HOME\.local\bin\shiori.cmd", "$HOME\.local\bin\notch.cmd" -ErrorAction SilentlyContinue
+Remove-Item "$env:LOCALAPPDATA\Programs\NOTCH" -Recurse -Force -ErrorAction SilentlyContinue
+```
+
+The old application directory name is retained for upgrade compatibility. Remove database files separately only when you intend to permanently delete your notes. Remove the installer-managed PATH entry only if no other commands use that directory.
+
+## Tests and architecture
 
 ```sh
 python -m pytest
+python -m build
 ```
 
-The suite covers V1 migration and rollback, hierarchy rules, cycle prevention, moving and reordering nodes, subtree deletion, metadata, filtered FTS search, existing CLI features, and keyboard-driven TUI flows.
-
-## Architecture
-
-See [docs/architecture.md](docs/architecture.md) for the module boundaries, V2 schema, migration approach, and retained V1 features.
+The suite covers database migrations and rollback, hierarchy operations, filtered FTS search, CLI behavior, and keyboard-driven TUI flows. See [docs/architecture.md](docs/architecture.md) for module boundaries and schema details.
 
 ## License
 
-NOTCH is licensed under the MIT License. See [LICENSE](LICENSE) for the full license text.
+SHIORI is licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
