@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import shutil
 import subprocess
 import tomllib
 from pathlib import Path
@@ -101,9 +102,34 @@ def test_invalid_existing_legacy_database_is_never_replaced(monkeypatch, tmp_pat
     assert not new_path.exists()
 
 
-def test_installer_shell_syntax_and_release_identity():
-    result = subprocess.run(["sh", "-n", str(ROOT / "install.sh")], capture_output=True, text=True)
+def test_posix_installer_syntax():
+    shell_executable = shutil.which("sh")
+    if shell_executable is None:
+        pytest.skip("POSIX shell is not installed on this runner")
+    result = subprocess.run([shell_executable, "-n", str(ROOT / "install.sh")], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
+
+
+def test_powershell_installer_syntax():
+    powershell_executable = shutil.which("pwsh") or shutil.which("powershell")
+    if powershell_executable is None:
+        pytest.skip("PowerShell is not installed on this runner")
+    installer = str(ROOT / "install.ps1").replace("'", "''")
+    script = (
+        f"$tokens = $null; $errors = $null; "
+        f"[System.Management.Automation.Language.Parser]::ParseFile('{installer}', "
+        "[ref]$tokens, [ref]$errors) | Out-Null; "
+        "if ($errors.Count) { $errors | ForEach-Object { Write-Error $_ }; exit 1 }"
+    )
+    result = subprocess.run(
+        [powershell_executable, "-NoProfile", "-Command", script],
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_installer_release_identity_contract():
     shell = (ROOT / "install.sh").read_text()
     powershell = (ROOT / "install.ps1").read_text()
     for source in (shell, powershell):
