@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-repository="ankush-exe/notch"
+repository="ankush-exe/shiori"
 release_api="https://api.github.com/repos/$repository/releases/latest"
 install_root="${HOME:?HOME must be set}/.local/opt/notch"
 user_bin="${HOME:?HOME must be set}/.local/bin"
@@ -10,21 +10,22 @@ new_env=""
 temporary_dir=""
 current_link=""
 launcher_temp=""
+shiori_launcher_temp=""
 
 fail() {
-    printf 'NOTCH installer: %s\n' "$1" >&2
+    printf 'SHIORI installer: %s\n' "$1" >&2
     exit 1
 }
 
 usage() {
     cat <<'EOF'
-Install or upgrade the latest stable NOTCH GitHub release.
+Install or upgrade the latest stable SHIORI GitHub release.
 
 Usage:
   install.sh
 
 Optional environment:
-  NOTCH_PYTHON   Python 3.11+ executable to use.
+  SHIORI_PYTHON  Python 3.11+ executable to use.
 EOF
 }
 
@@ -52,11 +53,12 @@ command -v curl >/dev/null 2>&1 || fail "curl is required"
 command -v mktemp >/dev/null 2>&1 || fail "mktemp is required"
 
 python_bin=""
-if [ -n "${NOTCH_PYTHON:-}" ]; then
-    if command -v "$NOTCH_PYTHON" >/dev/null 2>&1 && "$NOTCH_PYTHON" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
-        python_bin=$(command -v "$NOTCH_PYTHON")
+if [ -n "${SHIORI_PYTHON:-${NOTCH_PYTHON:-}}" ]; then
+    selected_python=${SHIORI_PYTHON:-${NOTCH_PYTHON:-}}
+    if command -v "$selected_python" >/dev/null 2>&1 && "$selected_python" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' >/dev/null 2>&1; then
+        python_bin=$(command -v "$selected_python")
     else
-        fail "NOTCH_PYTHON must point to Python 3.11 or newer"
+        fail "SHIORI_PYTHON must point to Python 3.11 or newer"
     fi
 else
     for candidate in python3.14 python3.13 python3.12 python3.11 python3; do
@@ -73,11 +75,15 @@ if ! "$python_bin" -c 'import sqlite3; c=sqlite3.connect(":memory:"); c.execute(
 fi
 
 launcher="$user_bin/notch"
+shiori_launcher="$user_bin/shiori"
 if [ -L "$launcher" ]; then
     fail "$launcher is a symlink; move it aside before installing NOTCH"
 fi
 if [ -e "$launcher" ] && ! grep -Fq '# NOTCH-MANAGED-LAUNCHER v1' "$launcher" 2>/dev/null; then
-    fail "$launcher already exists and is not managed by this installer; move it aside before installing NOTCH"
+    fail "$launcher already exists and is not managed by this installer; move it aside before installing SHIORI"
+fi
+if [ -L "$shiori_launcher" ] || { [ -e "$shiori_launcher" ] && ! grep -Fq '# SHIORI-MANAGED-LAUNCHER v1' "$shiori_launcher" 2>/dev/null; }; then
+    fail "$shiori_launcher already exists and is not managed by this installer; move it aside before installing SHIORI"
 fi
 managed_marker="$install_root/.notch-managed"
 if [ -L "$install_root" ]; then
@@ -85,7 +91,8 @@ if [ -L "$install_root" ]; then
 fi
 if [ -e "$install_root" ]; then
     if [ -f "$managed_marker" ]; then
-        [ "$(cat "$managed_marker")" = "$repository managed-install-v1" ] || fail "$install_root has an unrecognized NOTCH marker; refusing to modify it"
+        marker=$(cat "$managed_marker")
+        [ "$marker" = "$repository managed-install-v1" ] || [ "$marker" = "ankush-exe/notch managed-install-v1" ] || fail "$install_root has an unrecognized application marker; refusing to modify it"
     elif [ -n "$(ls -A "$install_root" 2>/dev/null)" ]; then
         fail "$install_root already contains files and is not managed by this installer; move it aside before installing NOTCH"
     fi
@@ -96,8 +103,8 @@ fi
 if [ -L "$install_root/current" ]; then
     current_target=$(readlink "$install_root/current")
     case "$current_target" in
-        "$install_root"/venv-*) [ -x "$current_target/bin/notch" ] || fail "the current NOTCH version is incomplete; refusing to replace it" ;;
-        *) fail "$install_root/current points outside the managed NOTCH install; refusing to replace it" ;;
+        "$install_root"/venv-*) { [ -x "$current_target/bin/notch" ] || [ -x "$current_target/bin/shiori" ]; } || fail "the current application version is incomplete; refusing to replace it" ;;
+        *) fail "$install_root/current points outside the managed install; refusing to replace it" ;;
     esac
 fi
 
@@ -109,6 +116,7 @@ cleanup() {
     fi
     [ -z "$current_link" ] || rm -f "$current_link"
     [ -z "$launcher_temp" ] || rm -f "$launcher_temp"
+    [ -z "$shiori_launcher_temp" ] || rm -f "$shiori_launcher_temp"
     if [ -n "$temporary_dir" ] && [ -d "$temporary_dir" ]; then
         rm -rf "$temporary_dir"
     fi
@@ -117,7 +125,7 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 
-printf 'Checking the latest stable NOTCH release…\n'
+printf 'Checking the latest stable SHIORI release…\n'
 release_json="$temporary_dir/release.json"
 if ! http_status=$(curl --silent --show-error --location --retry 3 --retry-delay 1 --output "$release_json" --write-out '%{http_code}' "$release_api"); then
     fail "could not contact GitHub; check your network connection and try again"
@@ -146,19 +154,19 @@ try:
     if not match:
         raise ValueError("release tag is not a stable semantic version")
     version = ".".join(match.groups())
-    expected_names = {f"notch-{version}.tar.gz", "SHA256SUMS"}
+    expected_names = {f"shiori-{version}.tar.gz", "SHA256SUMS"}
     assets = {asset.get("name"): asset.get("browser_download_url", "") for asset in release.get("assets", [])}
     if not expected_names.issubset(assets):
-        raise ValueError("release is missing notch-<version>.tar.gz or SHA256SUMS")
+        raise ValueError("release is missing shiori-<version>.tar.gz or SHA256SUMS")
     base = f"https://github.com/{repository}/releases/download/{tag}/"
-    archive_name = f"notch-{version}.tar.gz"
+    archive_name = f"shiori-{version}.tar.gz"
     archive_url = assets[archive_name]
     sums_url = assets["SHA256SUMS"]
     if archive_url != base + archive_name or sums_url != base + "SHA256SUMS":
-        raise ValueError("release assets are not hosted at the official NOTCH release URL")
+        raise ValueError("release assets are not hosted at the official SHIORI release URL")
     print("\t".join((tag, version, archive_url, sums_url)))
 except Exception as exc:
-    print(f"NOTCH installer: invalid GitHub release metadata: {exc}", file=sys.stderr)
+    print(f"SHIORI installer: invalid GitHub release metadata: {exc}", file=sys.stderr)
     sys.exit(1)
 PY
 then
@@ -166,11 +174,11 @@ then
 fi
 IFS="$(printf '\t')" read -r release_tag release_version archive_url sums_url < "$release_meta"
 
-archive="$temporary_dir/notch-$release_version.tar.gz"
+archive="$temporary_dir/shiori-$release_version.tar.gz"
 sums="$temporary_dir/SHA256SUMS"
-printf 'Downloading NOTCH %s…\n' "$release_version"
+printf 'Downloading SHIORI %s…\n' "$release_version"
 if ! curl --fail --silent --show-error --location --retry 3 --retry-delay 1 "$archive_url" --output "$archive"; then
-    fail "could not download the NOTCH source archive"
+    fail "could not download the SHIORI source archive"
 fi
 if ! curl --fail --silent --show-error --location --retry 3 --retry-delay 1 "$sums_url" --output "$sums"; then
     fail "could not download the release checksum manifest"
@@ -185,7 +193,7 @@ import tomllib
 from pathlib import PurePosixPath
 
 archive_path, sums_path, expected_version = sys.argv[1:]
-archive_name = f"notch-{expected_version}.tar.gz"
+archive_name = f"shiori-{expected_version}.tar.gz"
 try:
     with open(sums_path, encoding="utf-8") as stream:
         entries = [line.strip() for line in stream if line.strip()]
@@ -195,7 +203,7 @@ try:
     ]
     matches = [match for match in matches if match]
     if len(matches) != 1:
-        raise ValueError("SHA256SUMS must contain exactly one checksum for the NOTCH source archive")
+        raise ValueError("SHA256SUMS must contain exactly one checksum for the SHIORI source archive")
     expected_hash = matches[0].group(1).lower()
     hasher = hashlib.sha256()
     with open(archive_path, "rb") as stream:
@@ -204,7 +212,7 @@ try:
     if hasher.hexdigest() != expected_hash:
         raise ValueError("source archive SHA-256 does not match SHA256SUMS")
 
-    root = f"notch-{expected_version}"
+    root = f"shiori-{expected_version}"
     with tarfile.open(archive_path, "r:gz") as tar:
         members = tar.getmembers()
         for member in members:
@@ -214,10 +222,10 @@ try:
             if member.issym() or member.islnk():
                 raise ValueError("source archive contains an unexpected link")
         files = {member.name: member for member in members if member.isfile()}
-        init_name = f"{root}/notch/__init__.py"
+        init_name = f"{root}/shiori/__init__.py"
         project_name = f"{root}/pyproject.toml"
         if init_name not in files or project_name not in files:
-            raise ValueError("source archive does not contain the NOTCH Python project")
+            raise ValueError("source archive does not contain the SHIORI Python project")
         init_stream = tar.extractfile(files[init_name])
         project_stream = tar.extractfile(files[project_name])
         if init_stream is None or project_stream is None:
@@ -227,12 +235,12 @@ try:
         if not version_match or version_match.group(1) != expected_version:
             raise ValueError("source package version does not match the GitHub release tag")
         project = tomllib.loads(project_stream.read().decode("utf-8"))
-        if project.get("project", {}).get("name") != "notch":
-            raise ValueError("source archive package name is not NOTCH")
+        if project.get("project", {}).get("name") != "shiori":
+            raise ValueError("source archive package name is not SHIORI")
         if project.get("project", {}).get("requires-python") != ">=3.11":
             raise ValueError("source archive Python requirement differs from the installer requirement")
 except Exception as exc:
-    print(f"NOTCH installer: release validation failed: {exc}", file=sys.stderr)
+    print(f"SHIORI installer: release validation failed: {exc}", file=sys.stderr)
     sys.exit(1)
 PY
 then
@@ -243,6 +251,7 @@ run_id=$(date '+%Y%m%d%H%M%S').$$
 new_env="$install_root/venv-$release_version-$run_id"
 current_link="$install_root/.current-$run_id"
 launcher_temp="$user_bin/.notch-$run_id"
+shiori_launcher_temp="$user_bin/.shiori-$run_id"
 mkdir -p "$install_root" "$user_bin" || fail "could not create the user install directories"
 
 printf 'Creating an isolated Python environment…\n'
@@ -257,11 +266,11 @@ if ! (
     "$new_env/bin/python" - "$release_version" <<'PY'
 import sqlite3
 import sys
-import notch
+import shiori
 
 expected = sys.argv[1]
-if notch.__version__ != expected:
-    raise SystemExit(f"installed NOTCH {notch.__version__} does not match release {expected}")
+if shiori.__version__ != expected:
+    raise SystemExit(f"installed SHIORI {shiori.__version__} does not match release {expected}")
 connection = sqlite3.connect(":memory:")
 connection.execute("CREATE VIRTUAL TABLE temp.notch_fts_check USING fts5(value)")
 connection.close()
@@ -273,9 +282,15 @@ fi
 cat > "$launcher_temp" <<'EOF'
 #!/bin/sh
 # NOTCH-MANAGED-LAUNCHER v1
-exec "${HOME:?HOME must be set}/.local/opt/notch/current/bin/notch" "$@"
+exec "${HOME:?HOME must be set}/.local/opt/notch/current/bin/shiori" "$@"
+EOF
+cat > "$shiori_launcher_temp" <<'EOF'
+#!/bin/sh
+# SHIORI-MANAGED-LAUNCHER v1
+exec "${HOME:?HOME must be set}/.local/opt/notch/current/bin/shiori" "$@"
 EOF
 chmod 755 "$launcher_temp"
+chmod 755 "$shiori_launcher_temp"
 ln -s "$new_env" "$current_link" || fail "could not prepare the version switch"
 printf '%s\n' "$repository managed-install-v1" > "$managed_marker"
 if ! "$python_bin" - "$current_link" "$install_root/current" <<'PY'
@@ -337,5 +352,6 @@ EOF
         ;;
 esac
 
-printf 'NOTCH %s is installed. Run: notch\n' "$release_version"
-printf 'Your notes and database were not changed. Data remains in the standard NOTCH data directory.\n'
+mv -f "$shiori_launcher_temp" "$shiori_launcher" || fail "SHIORI was upgraded but the launcher could not be updated at $shiori_launcher"
+printf 'SHIORI %s is installed. Run: shiori (or notch for compatibility)\n' "$release_version"
+printf 'Your notes and database were not changed; existing NOTCH data remains in use.\n'
