@@ -114,5 +114,3 @@ def test_installer_shell_syntax_and_release_identity():
         assert "shiori.exe" in source or "bin/shiori" in source
     assert "notch.exe" not in powershell
     assert "notch" in shell and "notch.cmd" in powershell
-
-
