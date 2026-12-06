@@ -4,11 +4,11 @@
 
 A keyboard-first terminal workspace for capturing, organizing and retrieving personal notes. SHIORI keeps Markdown notes, workspaces, folders, tags, collections and pins in a local SQLite database. The two-pane Textual interface and CLI use the same core services.
 
-## Requirements
+## Requirements and platform targets
 
-- Python 3.11 or newer
-- SQLite compiled with FTS5 support
-- macOS, Linux, WSL and Windows are installation targets. The installer scripts are platform-specific; only macOS is exercised in the current development environment. Linux, WSL and Windows installation instructions are provided for validation on those systems.
+- The Python package requires Python 3.11 or newer (`requires-python = ">=3.11"`).
+- SQLite must have FTS5 enabled; the application checks it while initializing the database.
+- `install.sh` targets macOS, Linux and WSL. `install.ps1` targets Windows PowerShell. These are installer targets, not a declaration that all platforms have been tested. This development environment has exercised macOS only; Linux, WSL and Windows still need host validation.
 
 ## Install a stable release
 
@@ -24,9 +24,11 @@ In Windows PowerShell:
 irm https://raw.githubusercontent.com/ankush-exe/shiori/main/install.ps1 | iex
 ```
 
-Both scripts install into a user-owned isolated Python environment, validate the stable GitHub release metadata and SHA256 checksum, verify the package name and version, and check SQLite FTS5 before activation. They do not require administrator privileges. On macOS/Linux/WSL, the launchers are installed in `~/.local/bin`; Windows uses `%USERPROFILE%\.local\bin`. Open a new terminal if that directory was added to PATH.
+Both scripts install into an isolated environment in a user-owned directory and do not require administrator privileges. They validate the stable GitHub release metadata, source archive SHA256, package name and version, and Python's SQLite FTS5 support before activation. On macOS/Linux/WSL, launchers are in `~/.local/bin`; Windows uses `%USERPROFILE%\.local\bin`. Open a new terminal if the installer added that directory to PATH.
 
-The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer currently reuses the prior per-user application directory so it can upgrade an existing installation safely.
+On POSIX systems, set `SHIORI_PYTHON=/path/to/python3.11` to select an interpreter. `NOTCH_PYTHON` remains accepted as an upgrade compatibility variable. On Windows, the installer searches the Python launcher and user-installed Python commands for version 3.11 or newer.
+
+The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer reuses the prior per-user application directory so it can upgrade an existing installation safely.
 
 The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. A new, uniquely versioned stable SHIORI release with the required SHIORI archive and checksum must be published before a fresh install or installer upgrade can complete. The existing `v0.2.0` release and tag remain unchanged.
 
@@ -38,13 +40,23 @@ The legacy database filename remains `notch.db`. If a database is found at the p
 
 ## Install for development
 
+On macOS, Linux or WSL:
+
 ```sh
 python3.11 -m venv .venv
 source .venv/bin/activate
 python -m pip install -c requirements-dev.lock -e '.[dev]'
 ```
 
-On Windows, activate with `.venv\Scripts\Activate.ps1`. Run `python -m pytest` to execute the test suite. Python package builds use `python -m build`.
+In Windows PowerShell, from the repository root:
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -c requirements-dev.lock -e ".[dev]"
+```
+
+If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that terminal, then activate the environment. The setting applies only to the current process. Run `python -m pytest` for the tests and `python -m build` for the package build.
 
 ## CLI
 
@@ -98,14 +110,14 @@ On first launch, SHIORI checks the legacy path before creating a database in the
 
 ## Uninstall
 
-Uninstall removes application files and launchers only. It does not delete databases or notes. For macOS/Linux/WSL, remove the launchers and the managed application directory:
+Uninstall removes application files and launchers only. It does not delete databases or notes. On macOS/Linux/WSL:
 
 ```sh
 rm -f "$HOME/.local/bin/shiori" "$HOME/.local/bin/notch"
 rm -rf "$HOME/.local/opt/notch"
 ```
 
-For Windows PowerShell:
+On Windows PowerShell:
 
 ```powershell
 Remove-Item "$HOME\.local\bin\shiori.cmd", "$HOME\.local\bin\notch.cmd" -ErrorAction SilentlyContinue
