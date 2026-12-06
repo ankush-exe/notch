@@ -1,6 +1,6 @@
 """Executable entry point."""
 
-from notch.cli.commands import app
+from shiori.cli.commands import app
 
 
 def main() -> None:

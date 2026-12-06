@@ -3,9 +3,9 @@ from xml.etree import ElementTree
 
 import pytest
 
-from notch.core.notes import create_note, get_note, list_notes
-from notch.core.tree import create_folder, list_nodes
-from notch.tui.app import NotchApp
+from shiori.core.notes import create_note, get_note, list_notes
+from shiori.core.tree import create_folder, list_nodes
+from shiori.tui.app import ShioriApp
 from textual.app import App
 from textual.widgets import Input, TextArea
 
@@ -35,7 +35,7 @@ def rendered_title_x(app, title):
 
 def test_tui_has_two_panels_and_inline_note_creation_saves_editor(db):
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("n")
             assert "Enter confirm" in str(app.query_one("#key-hints").render())
@@ -65,7 +65,7 @@ def test_tui_has_two_panels_and_inline_note_creation_saves_editor(db):
 
 def test_tui_escape_cancels_inline_note_creation(db):
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("n")
             app.query_one("#inline-input", Input).value = "Cancelled"
@@ -78,7 +78,7 @@ def test_tui_escape_cancels_inline_note_creation(db):
 
 def test_tui_inline_folder_and_note_rename(db):
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("f")
             app.query_one("#inline-input", Input).value = "Languages"
@@ -116,7 +116,7 @@ def test_new_note_from_nested_note_does_not_nest_under_another_note(db):
     child = create_note("Nested note", "before save", parent_id=parent.id, db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("j", "l")
             await pilot.pause()
@@ -150,7 +150,7 @@ def test_n_on_selected_root_note_creates_root_sibling_after_save(db):
     root_folder = create_folder("Root folder", db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path, initial_note_id=root_note.id, start_editing=True)
+        app = ShioriApp(database_path=db.path, initial_note_id=root_note.id, start_editing=True)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.pause()
             root_note_x = rendered_title_x(app, "xyz")
@@ -186,7 +186,7 @@ def test_n_on_selected_nested_note_creates_sibling_in_parent_folder(db):
     nested_note = create_note("xyz", parent_id=folder.id, db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("j", "l", "j")
             assert app.cursor_id == nested_note.id
@@ -214,7 +214,7 @@ def test_n_on_selected_folder_creates_note_inside_folder(db):
     folder = create_folder("Folder", db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("j")
             assert app.cursor_id == folder.id
@@ -237,7 +237,7 @@ def test_n_at_workspace_root_creates_root_note(db):
     root_note = create_note("Existing root note", db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             assert app.cursor_id is None
             await pilot.press("n")
@@ -263,7 +263,7 @@ def test_inline_rename_keeps_the_selected_node_depth(db):
     sibling = create_note("Sibling", parent_id=folder.id, db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("j", "l", "j", "r")
             await pilot.pause()
@@ -287,7 +287,7 @@ def test_tui_vim_navigation_search_and_tab_switching(db):
     other = create_note("Other note", db=db, content="unrelated")
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("j")
             assert app.cursor_id == folder.id
@@ -328,7 +328,7 @@ def test_tui_delete_requires_keyboard_confirmation_and_removes_subtree(db):
     note = create_note("Nested note", parent_id=folder.id, db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path)
+        app = ShioriApp(database_path=db.path)
         async with app.run_test(size=(100, 32)) as pilot:
             await pilot.press("j")
             await pilot.press("d")
@@ -350,7 +350,7 @@ def test_editor_shortcuts_are_typed_literally_and_save(db):
     note = create_note("Editable", "", db=db)
 
     async def exercise():
-        app = NotchApp(database_path=db.path, initial_note_id=note.id, start_editing=True)
+        app = ShioriApp(database_path=db.path, initial_note_id=note.id, start_editing=True)
         async with app.run_test(size=(100, 32)) as pilot:
             title = app.query_one("#note-title", Input)
             title.value = ""
@@ -378,5 +378,5 @@ def test_tui_forces_terminal_mouse_support_off(db, monkeypatch):
         requested.update(kwargs)
 
     monkeypatch.setattr(App, "run", capture_run)
-    NotchApp(database_path=db.path).run(mouse=True)
+    ShioriApp(database_path=db.path).run(mouse=True)
     assert requested["mouse"] is False

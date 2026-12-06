@@ -1,4 +1,4 @@
-"""Minimal keyboard-only two-panel terminal interface for NOTCH."""
+"""Minimal keyboard-only two-panel terminal interface for SHIORI."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.events import DescendantFocus
 from textual.widgets import Input, Static, TextArea
 
-from notch.core.notes import create_note, edit_note, get_note
-from notch.core.search import search_notes
-from notch.core.tree import (
+from shiori.tui.intro import CalligraphyIntro, STROKES
+from shiori.tui.preferences import animation_enabled, terminal_supports_animation
+from shiori.core.notes import create_note, edit_note, get_note
+from shiori.core.search import search_notes
+from shiori.core.tree import (
     create_folder,
     delete_node,
     descendants,
@@ -23,8 +25,8 @@ from notch.core.tree import (
     list_nodes,
     rename_node,
 )
-from notch.db.database import Database, get_database
-from notch.models import Note, TreeNode
+from shiori.db.database import Database, get_database
+from shiori.models import Note, TreeNode
 
 
 class ExplorerView(VerticalScroll):
@@ -33,14 +35,26 @@ class ExplorerView(VerticalScroll):
     can_focus = True
 
 
-class NotchApp(App[None]):
-    TITLE = "NOTCH"
+class ShioriApp(App[None]):
+    TITLE = "SHIORI 栞"
     ENABLE_COMMAND_PALETTE = False
     CSS = """
     Screen {
+        layers: base intro;
         background: #111318;
         color: #e4e6eb;
         overflow: hidden;
+    }
+
+    #calligraphy-intro {
+        layer: intro;
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        content-align: center middle;
+        text-align: center;
+        color: #eee8df;
+        background: #111318;
     }
 
     #panes {
@@ -148,6 +162,7 @@ class NotchApp(App[None]):
     """
 
     BINDINGS = [
+        Binding("space", "skip_intro", show=False, priority=True),
         Binding("tab", "switch_panel", show=False, priority=True),
         Binding("shift+tab", "focus_title", show=False, priority=True),
         Binding("ctrl+s", "save", show=False, priority=True),
@@ -175,11 +190,17 @@ class NotchApp(App[None]):
         database_path: str | Path | None = None,
         initial_note_id: str | None = None,
         start_editing: bool = False,
+        no_animation: bool = False,
     ) -> None:
         super().__init__()
         self.database: Database = get_database(database_path)
         self.initial_note_id = initial_note_id
         self.start_editing = start_editing
+        self.no_animation = no_animation
+        self._intro_requested = not no_animation and animation_enabled()
+        self._intro_progress = 0.0
+        self._intro_elapsed = 0.0
+        self._intro_timer = None
         self.workspace_id = "default"
         self.cursor_id: str | None = None
         self.open_note_id: str | None = None
@@ -209,6 +230,7 @@ class NotchApp(App[None]):
         auto_pilot=None,
     ):
         """Always run with terminal mouse reporting disabled."""
+        self._show_intro = self._can_show_intro(headless=headless, size=size)
         return super().run(
             headless=headless,
             inline=inline,
@@ -218,8 +240,18 @@ class NotchApp(App[None]):
             auto_pilot=auto_pilot,
         )
 
+    def _can_show_intro(self, *, headless: bool, size: tuple[int, int] | None) -> bool:
+        return bool(
+            self._intro_requested
+            and not headless
+            and terminal_supports_animation()
+            and size is None
+        )
+
     def check_action(self, action: str, parameters: tuple[object, ...]) -> bool | None:
         """Keep explorer commands out of editor and input text."""
+        if action == "skip_intro":
+            return bool(getattr(self, "_show_intro", False))
         if action in {"switch_panel", "cancel"}:
             return True
 
@@ -257,6 +289,8 @@ class NotchApp(App[None]):
                 yield Input(placeholder="Select a note", id="note-title", disabled=True)
                 yield TextArea(id="note-content", soft_wrap=True, read_only=True)
         yield Static("", id="key-hints")
+        if getattr(self, "_show_intro", False):
+            yield CalligraphyIntro("", id="calligraphy-intro")
 
     async def on_mount(self) -> None:
         self._set_panel("explorer")
@@ -282,9 +316,56 @@ class NotchApp(App[None]):
                 self._focus_explorer()
         else:
             self._focus_explorer()
+        if getattr(self, "_show_intro", False):
+            try:
+                self._intro_timer = self.set_interval(0.06, self._advance_intro)
+                self.query_one("#calligraphy-intro", CalligraphyIntro).render_frame(0, "write")
+            except Exception:
+                self.action_skip_intro()
+
+    def _advance_intro(self) -> None:
+        if not self.is_mounted or not getattr(self, "_show_intro", False):
+            return
+        try:
+            self._intro_elapsed += 0.06
+            if self._intro_progress < len(STROKES):
+                self._intro_progress = min(float(len(STROKES)), self._intro_progress + 0.34)
+                phase = "write"
+            elif self._intro_elapsed < len(STROKES) / 0.34 * 0.06 + 0.32:
+                phase = "hold"
+            elif self._intro_elapsed < len(STROKES) / 0.34 * 0.06 + 0.52:
+                phase = "name"
+            elif self._intro_elapsed < len(STROKES) / 0.34 * 0.06 + 0.72:
+                phase = "tagline"
+            elif self._intro_elapsed < len(STROKES) / 0.34 * 0.06 + 0.92:
+                phase = "credit"
+            else:
+                self.action_skip_intro()
+                return
+            self.query_one("#calligraphy-intro", CalligraphyIntro).render_frame(
+                self._intro_progress if phase == "write" else float(len(STROKES)), phase
+            )
+        except Exception:
+            # A broken glyph renderer must never leave the workspace obscured.
+            self.action_skip_intro()
+
+    def action_skip_intro(self) -> None:
+        if not getattr(self, "_show_intro", False):
+            return
+        self._show_intro = False
+        if self._intro_timer is not None:
+            self._intro_timer.stop()
+            self._intro_timer = None
+        try:
+            self.query_one("#calligraphy-intro").remove()
+        except Exception:
+            pass
+        self._focus_explorer()
 
     def on_resize(self, event) -> None:
         if self.is_mounted:
+            if getattr(self, "_show_intro", False) and (event.size.width < 44 or event.size.height < 22):
+                self.action_skip_intro()
             width = max(18, min(36, int(event.size.width * 0.27)))
             self.query_one("#explorer-pane").styles.width = width
             self._update_key_hints()
@@ -856,4 +937,4 @@ class NotchApp(App[None]):
         self.exit()
 
 
-__all__ = ["NotchApp"]
+__all__ = ["ShioriApp"]

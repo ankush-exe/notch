@@ -2,11 +2,11 @@ from pathlib import Path
 
 import pytest
 
-from notch.core.export import export_all, export_note
-from notch.core.notes import create_note, delete_note, edit_note, get_note, list_notes, set_pinned
-from notch.core.organization import add_tag, list_collections, list_tags, remove_tag, set_collection
-from notch.core.search import search_notes
-from notch.db.database import Database
+from shiori.core.export import export_all, export_note
+from shiori.core.notes import create_note, delete_note, edit_note, get_note, list_notes, set_pinned
+from shiori.core.organization import add_tag, list_collections, list_tags, remove_tag, set_collection
+from shiori.core.search import search_notes
+from shiori.db.database import Database
 
 
 def test_create_edit_persist_and_unique_ids(db):
@@ -132,7 +132,7 @@ def test_refuses_database_from_newer_schema(tmp_path: Path):
     db.initialize()
     with db.transaction() as conn:
         conn.execute("INSERT INTO schema_migrations(version, applied_at) VALUES(99, 'future')")
-    with pytest.raises(RuntimeError, match="newer NOTCH version"):
+    with pytest.raises(RuntimeError, match="newer SHIORI version"):
         db.initialize()
 
 

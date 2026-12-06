@@ -1,12 +1,12 @@
-# NOTCH architecture
+# SHIORI architecture
 
 ## Boundaries
 
-- `notch/cli`: Typer commands for quick capture, hierarchy access, search, organization, and exports.
-- `notch/tui`: a keyboard-only, two-panel Textual explorer and Markdown editor. Note creation and rename happen inline; search is opened on demand. The app starts Textual with mouse reporting disabled.
-- `notch/core`: shared note, tree, search, organization, and export operations.
-- `notch/db`: SQLite connections and transactional, versioned migrations.
-- `notch/models.py`: immutable workspace, tree-node, and note records.
+- `shiori/cli`: Typer commands for quick capture, hierarchy access, search, organization, and exports. The `shiori` entry point targets the command application.
+- `shiori/tui`: a keyboard-only, two-panel Textual explorer and Markdown editor. Note creation and rename happen inline; search is opened on demand. The app starts Textual with mouse reporting disabled.
+- `shiori/core`: shared note, tree, search, organization, and export operations.
+- `shiori/db`: SQLite connections, legacy NOTCH database discovery and transactional, versioned migrations.
+- `shiori/models.py`: immutable workspace, tree-node, and note records.
 
 SQLite is the source of truth. The V1 note operations remain available and the CLI and TUI share those core services.
 
@@ -33,4 +33,4 @@ Quick capture, note editing and viewing, tags, collections, pinning, literal FTS
 
 ## Current scope
 
-NOTCH is local-first and stores one or more workspaces in a user-selected SQLite file. It does not implement sync, accounts, collaboration, plugins, tasks, or network services. Existing V1 database files should still be backed up as a general data-safety practice before moving between application versions.
+SHIORI is local-first and stores one or more workspaces in a user-selected SQLite file. It does not implement sync, accounts, collaboration, plugins, tasks, or network services. The NOTCH-to-SHIORI identity change preserves the existing `notch.db` file and does not move user data. When both legacy and new default locations contain a database, the resolver stops and asks the user to select one with `--db PATH`.

@@ -6,10 +6,10 @@ import uuid
 import json
 from collections.abc import Iterable
 
-from notch.db.database import Database, get_database, utc_now
-from notch.core.names import clean_name, name_key
-from notch.core.tree import delete_node
-from notch.models import Note
+from shiori.db.database import Database, get_database, utc_now
+from shiori.core.names import clean_name, name_key
+from shiori.core.tree import delete_node
+from shiori.models import Note
 
 
 def _note(db: Database, row) -> Note:

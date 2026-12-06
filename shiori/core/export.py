@@ -5,9 +5,9 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from notch.core.notes import get_note, list_notes
-from notch.db.database import Database
-from notch.models import Note
+from shiori.core.notes import get_note, list_notes
+from shiori.db.database import Database
+from shiori.models import Note
 
 
 def render_note(note: Note, format: str = "markdown") -> str:

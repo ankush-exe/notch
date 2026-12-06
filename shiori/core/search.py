@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import re
 
-from notch.db.database import Database, get_database
-from notch.core.notes import _note
-from notch.models import Note
-from notch.core.names import name_key
+from shiori.db.database import Database, get_database
+from shiori.core.notes import _note
+from shiori.models import Note
+from shiori.core.names import name_key
 
 
 def search_notes(query: str, *, db: Database | None = None, limit: int = 50) -> list[Note]:

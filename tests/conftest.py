@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from notch.db.database import get_database
+from shiori.db.database import get_database
 
 
 @pytest.fixture
