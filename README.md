@@ -28,6 +28,8 @@ Both scripts install into a user-owned isolated Python environment, validate the
 
 The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer currently reuses the prior per-user application directory so it can upgrade an existing installation safely.
 
+The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. A new, uniquely versioned stable SHIORI release with the required SHIORI archive and checksum must be published before a fresh install or installer upgrade can complete. The existing `v0.2.0` release and tag remain unchanged.
+
 ## Upgrade from NOTCH
 
 Install SHIORI with the command above. Existing NOTCH commands and SHIORI use the same application and database resolver after upgrade. The installer keeps old version environments and does not move, overwrite or delete the database. The `notch` command remains installed as a compatibility alias and accepts the same arguments as `shiori`.
