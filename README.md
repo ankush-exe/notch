@@ -10,23 +10,30 @@ A keyboard-first terminal workspace for capturing, organizing and retrieving per
 - SQLite must have FTS5 enabled; the application checks it while initializing the database.
 - `install.sh` targets macOS, Linux and WSL. `install.ps1` targets Windows PowerShell. These are installer targets, not a declaration that all platforms have been tested. This development environment has exercised macOS only; Linux, WSL and Windows still need host validation.
 
-## Install a stable release
+## Install
 
-On macOS, Linux or WSL:
+On macOS, Linux or WSL, install or update the latest stable release with:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/ankush-exe/shiori/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/ankush-exe/shiori/main/install.sh | bash
 ```
 
-In Windows PowerShell:
+The installer requires `curl`, Python 3.11 or newer, and a Python build with SQLite FTS5 enabled. It checks these requirements before activating SHIORI. `install.sh` supports macOS, Linux and WSL. In Windows PowerShell, the corresponding installer is:
 
 ```powershell
 irm https://raw.githubusercontent.com/ankush-exe/shiori/main/install.ps1 | iex
 ```
 
-Both scripts install into an isolated environment in a user-owned directory and do not require administrator privileges. They validate the stable GitHub release metadata, source archive SHA256, package name and version, and Python's SQLite FTS5 support before activation. On macOS/Linux/WSL, launchers are in `~/.local/bin`; Windows uses `%USERPROFILE%\.local\bin`. Open a new terminal if the installer added that directory to PATH.
+The installers use an isolated environment in a user-owned directory and do not require administrator privileges. They validate the stable GitHub release metadata, source archive SHA256, package name and version before activation. On macOS/Linux/WSL, the launcher is in `~/.local/bin`; Windows uses `%USERPROFILE%\.local\bin`. Open a new terminal if the installer added that directory to PATH.
 
-On POSIX systems, set `SHIORI_PYTHON=/path/to/python3.11` to select an interpreter. On Windows, the installer searches the Python launcher and user-installed Python commands for version 3.11 or newer.
+On POSIX systems, set `SHIORI_PYTHON=/path/to/python3.11` to select an interpreter. On Windows, the installer searches the Python launcher and user-installed Python commands for version 3.11 or newer. After installation, open a terminal and verify the command, then launch SHIORI:
+
+```sh
+shiori --version
+shiori
+```
+
+Run the same install command again to update to the latest stable release. To uninstall, remove the launcher as described in [Uninstall](#uninstall); installed environments and notes are retained.
 
 The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer reuses the prior per-user application directory so it can upgrade an existing installation safely.
 
