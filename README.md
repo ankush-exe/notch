@@ -30,7 +30,7 @@ On POSIX systems, set `SHIORI_PYTHON=/path/to/python3.11` to select an interpret
 
 The release must contain `shiori-<version>.tar.gz` and `SHA256SUMS`. Existing NOTCH managed environments are retained, and an unsuccessful install leaves the previous active version in place. The installer reuses the prior per-user application directory so it can upgrade an existing installation safely.
 
-The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. A new, uniquely versioned stable SHIORI release with the required SHIORI archive and checksum must be published before a fresh install or installer upgrade can complete. The existing `v0.2.0` release and tag remain unchanged.
+The currently published `v0.2.0` release is the legacy NOTCH release and contains `notch-0.2.0.tar.gz`. The SHIORI installers reject it because its archive and package identity do not match. The first SHIORI release is version `0.2.1` and requires a fresh `shiori-0.2.1.tar.gz` archive and matching `SHA256SUMS`. The existing `v0.2.0` release and tag remain unchanged.
 
 ## Upgrade from NOTCH
 
@@ -45,7 +45,7 @@ On macOS, Linux or WSL:
 ```sh
 python3.11 -m venv .venv
 source .venv/bin/activate
-python -m pip install -c requirements-dev.lock -e '.[dev]'
+python -m pip install -c requirements-dev.lock build setuptools -e '.[dev]'
 ```
 
 In Windows PowerShell, from the repository root:
@@ -53,7 +53,7 @@ In Windows PowerShell, from the repository root:
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -c requirements-dev.lock -e ".[dev]"
+python -m pip install -c requirements-dev.lock build setuptools -e ".[dev]"
 ```
 
 If PowerShell blocks activation, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` in that terminal, then activate the environment. The setting applies only to the current process. Run `python -m pytest` for the tests and `python -m build` for the package build.
